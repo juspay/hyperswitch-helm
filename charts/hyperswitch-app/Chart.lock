@@ -7,10 +7,10 @@ dependencies:
   version: 15.5.38
 - name: hyperswitch-card-vault
   repository: https://juspay.github.io/hyperswitch-helm
-  version: 0.1.7
+  version: 0.1.10
 - name: hyperswitch-ucs
   repository: https://juspay.github.io/hyperswitch-helm
-  version: 0.1.11
+  version: 0.1.12
 - name: kafka
   repository: https://charts.bitnami.com/bitnami
   version: 31.0.0
@@ -28,6 +28,6 @@ dependencies:
   version: 0.37.0
 - name: superposition
   repository: oci://ghcr.io/juspay/helm-charts
-  version: 0.118.0
-digest: sha256:d7566b4b4f71249052a7f8fab65f8a2496c91be683299a306c724001fb584aac
-generated: "2026-11-13T07:01:41.497303019Z"
+  version: 0.120.1
+digest: sha256:2be1bf5c0dc2f275dde7cf37acf127a383b72e88fdf171958942cfcc98dbaa0d
+generated: "2026-11-29T17:32:08.217603791Z"
