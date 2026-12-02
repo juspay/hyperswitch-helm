@@ -87,11 +87,10 @@ global:
     managedBy: hyperswitch
   # -- Environmant variables that are to be used by the hyperswitch application services
   env: []
-# Multi-AZ scheduling configuration for the Hyperswitch app workloads.
-# Currently applied to the router only.
+# Multi-AZ settings for the main router and the additional workloads selected below.
 # @section -- Multi-AZ
 multiAz:
-  # -- Enable multi-AZ scheduling (topology spread constraints and PDBs)
+  # -- Enable topology spreading for the main router and opted-in components
   enabled: false
   # -- Topology key used to spread pods across failure domains
   topologyKey: topology.kubernetes.io/zone
@@ -100,14 +99,15 @@ multiAz:
   # -- Scheduling policy when the spread constraint cannot be satisfied.
   # Allowed values: DoNotSchedule | ScheduleAnyway
   whenUnsatisfiable: ScheduleAnyway
-  # PodDisruptionBudget configuration
   podDisruptionBudget:
-    # -- Create PDBs for the app components
+    # -- Enable a separate PDB for each selected workload unless its component overrides this setting
     enabled: false
     # -- Minimum available pods (mutually exclusive with maxUnavailable)
     minAvailable: "50%"
     # -- Maximum unavailable pods (mutually exclusive with minAvailable)
     maxUnavailable: ""
+  # -- Opt in consumer, producer, drainer, olap or paymentMethodModular with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit.
+  components: {}
 # -- Extra /etc/hosts entries for the router, consumer and producer pods
 # @section -- Global configuration
 hostAliases: []

@@ -2,7 +2,7 @@
 
 Hyperswitch is a community-led, open payments switch designed to empower digital businesses by providing fast, reliable, and affordable access to the best payments infrastructure.
 
-![Version: 1.3.8](https://img.shields.io/badge/Version-1.3.8-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.131.0](https://img.shields.io/badge/AppVersion-v1.131.0-informational?style=flat-square)
+![Version: 1.3.9](https://img.shields.io/badge/Version-1.3.9-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.131.0](https://img.shields.io/badge/AppVersion-v1.131.0-informational?style=flat-square)
 
 # Deploy on Kubernetes using Helm
 
@@ -104,6 +104,43 @@ helm install hyperswitch-v1 . -n hyperswitch
 ```
 
 That's it! Hyperswitch should be up and running on your AWS account  :tada: :tada:
+
+## Multi-AZ scheduling and pod disruption budgets
+
+`multiAz.enabled` adds a topology spread constraint to the main router. By
+default the scheduler prefers to balance replicas across nodes labeled
+`topology.kubernetes.io/zone`, with `maxSkew: 1` and `whenUnsatisfiable: ScheduleAnyway`.
+Select additional workloads under `multiAz.components` using the keys `consumer`,
+`producer`, `drainer`, `olap` and `paymentMethodModular`. Each enabled workload
+spreads its own replicas using the same scheduling settings.
+
+`multiAz.podDisruptionBudget.enabled` controls whether selected workloads get a
+PodDisruptionBudget (PDB). Both global switches default to false. Each budget
+selects one workload in its namespace and limits voluntary evictions such as
+node drains. The following configuration spreads the router and consumer and
+creates a PDB only for the consumer.
+
+```yaml
+consumer:
+  replicas: 2
+multiAz:
+  enabled: true
+  podDisruptionBudget:
+    enabled: false
+  components:
+    consumer:
+      enabled: true
+      podDisruptionBudget:
+        enabled: true
+        minAvailable: 1
+```
+
+Each component inherits the shared budget switch and limits. A component can
+override the switch and specify either `minAvailable` or `maxUnavailable` as
+a pod count or percentage. The default `minAvailable: "50%"` blocks eviction
+of a healthy singleton and allows one eviction from two healthy replicas.
+For a zero count in the shared budget, use the quoted value `"0"` to preserve
+the router's existing Helm value handling. Component overrides accept integer `0`.
 
 ## UCS connector-event ingestion
 
@@ -1488,31 +1525,35 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>"loadBalancer-sg"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L95">multiAz.enabled</a></div></td>
-    <td><div><code>false</code></div></td>
-    <td>Enable multi-AZ scheduling (topology spread constraints and PDBs)</td>
+    <td><div><a href="./values.yaml#L110">multiAz.components</a></div></td>
+    <td><div><code>{}</code></div></td>
+    <td>Opt in consumer, producer, drainer, olap or paymentMethodModular with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L99">multiAz.maxSkew</a></div></td>
+    <td><div><a href="./values.yaml#L94">multiAz.enabled</a></div></td>
+    <td><div><code>false</code></div></td>
+    <td>Enable topology spreading for the main router and opted-in components</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L98">multiAz.maxSkew</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Maximum difference in number of pods between zones</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L106">multiAz.podDisruptionBudget.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L104">multiAz.podDisruptionBudget.enabled</a></div></td>
     <td><div><code>false</code></div></td>
-    <td>Create PDBs for the app components</td>
+    <td>Enable a separate PDB for each selected workload unless its component overrides this setting</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L110">multiAz.podDisruptionBudget.maxUnavailable</a></div></td>
+    <td><div><a href="./values.yaml#L108">multiAz.podDisruptionBudget.maxUnavailable</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Maximum unavailable pods (mutually exclusive with minAvailable)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L108">multiAz.podDisruptionBudget.minAvailable</a></div></td>
+    <td><div><a href="./values.yaml#L106">multiAz.podDisruptionBudget.minAvailable</a></div></td>
     <td><div><code>"50%"</code></div></td>
     <td>Minimum available pods (mutually exclusive with maxUnavailable)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L97">multiAz.topologyKey</a></div></td>
+    <td><div><a href="./values.yaml#L96">multiAz.topologyKey</a></div></td>
     <td><div><code>"topology.kubernetes.io/zone"</code></div></td>
     <td>Topology key used to spread pods across failure domains</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L102">multiAz.whenUnsatisfiable</a></div></td>
+    <td><div><a href="./values.yaml#L101">multiAz.whenUnsatisfiable</a></div></td>
     <td><div><code>"ScheduleAnyway"</code></div></td>
     <td>Scheduling policy when the spread constraint cannot be satisfied. Allowed values: DoNotSchedule | ScheduleAnyway</td>
   </tr><tr>

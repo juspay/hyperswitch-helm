@@ -43,6 +43,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- with include "hyperswitch.multiAz.topologySpreadConstraints" (dict "root" . "component" "consumer" "name" (include "hyperswitch-consumer.name" .)) }}
+      {{- . | nindent 6 }}
+      {{- end }}
       {{- with (default .Values.global.tolerations .Values.consumer.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
