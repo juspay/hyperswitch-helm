@@ -104,6 +104,43 @@ helm install hyperswitch-v1 . -n hyperswitch
 
 That's it! Hyperswitch should be up and running on your AWS account  :tada: :tada:
 
+## Multi-AZ scheduling and pod disruption budgets
+
+`multiAz.enabled` adds a topology spread constraint to the main router. By
+default the scheduler prefers to balance replicas across nodes labeled
+`topology.kubernetes.io/zone`, with `maxSkew: 1` and `whenUnsatisfiable: ScheduleAnyway`.
+Select additional workloads under `multiAz.components` using the keys `consumer`,
+`producer`, `drainer`, `olap` and `paymentMethodModular`. Each enabled workload
+spreads its own replicas using the same scheduling settings.
+
+`multiAz.podDisruptionBudget.enabled` controls whether selected workloads get a
+PodDisruptionBudget (PDB). Both global switches default to false. Each budget
+selects one workload in its namespace and limits voluntary evictions such as
+node drains. The following configuration spreads the router and consumer and
+creates a PDB only for the consumer.
+
+```yaml
+consumer:
+  replicas: 2
+multiAz:
+  enabled: true
+  podDisruptionBudget:
+    enabled: false
+  components:
+    consumer:
+      enabled: true
+      podDisruptionBudget:
+        enabled: true
+        minAvailable: 1
+```
+
+Each component inherits the shared budget switch and limits. A component can
+override the switch and specify either `minAvailable` or `maxUnavailable` as
+a pod count or percentage. The default `minAvailable: "50%"` blocks eviction
+of a healthy singleton and allows one eviction from two healthy replicas.
+For a zero count in the shared budget, use the quoted value `"0"` to preserve
+the router's existing Helm value handling. Component overrides accept integer `0`.
+
 ## UCS connector-event ingestion
 
 For production, install `hyperswitch-app` and `hyperswitch-ucs` as separate Helm
