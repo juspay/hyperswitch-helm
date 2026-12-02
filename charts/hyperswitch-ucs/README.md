@@ -1,6 +1,6 @@
 # hyperswitch-ucs
 
-![Version: 0.1.13](https://img.shields.io/badge/Version-0.1.13-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
+![Version: 0.1.14](https://img.shields.io/badge/Version-0.1.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
 
 A Helm chart for Hyperswitch UCS Service
 
@@ -198,6 +198,13 @@ The following table lists the configurable parameters of the hyperswitch-ucs cha
 | istio.virtualService.hosts | list | `[]` | Hosts for the VirtualService |
 | istio.virtualService.http | list | `[{"match":[],"name":"primary","retries":{},"timeout":"50s","weight":100}]` | HTTP routing rules (ordered list) Note: Rules are processed in the order they appear in this list. |
 | istio.virtualService.tcp | list | `[]` | TCP routing rules for gRPC |
+| multiAz.enabled | bool | `false` | Prefer to spread this workload's replicas across zones. Enable independently of the PDB. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label identifying a topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it. |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for the UCS Deployment or Rollout. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | strategy | object | `{}` |  |
 
 ### Example Configuration
