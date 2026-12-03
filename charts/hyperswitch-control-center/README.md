@@ -1,6 +1,6 @@
 # hyperswitch-control-center
 
-![Version: 1.1.6](https://img.shields.io/badge/Version-1.1.6-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.40.0](https://img.shields.io/badge/AppVersion-v1.40.0-informational?style=flat-square)
+![Version: 1.1.7](https://img.shields.io/badge/Version-1.1.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.40.0](https://img.shields.io/badge/AppVersion-v1.40.0-informational?style=flat-square)
 
 A dashboard for Hyperswitch Service
 
@@ -268,9 +268,16 @@ After deployment, verify the Control Center is working:
 | livenessProbe.periodSeconds | int | `10` |  |
 | livenessProbe.successThreshold | int | `1` |  |
 | livenessProbe.timeoutSeconds | int | `5` |  |
+| multiAz.enabled | bool | `false` | Prefer to spread this workload's replicas across zones. Enable independently of the PDB. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label identifying a topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it. |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for Control Center. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | podLabels | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
 | progressDeadlineSeconds | int | `600` |  |

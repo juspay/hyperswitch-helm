@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.multiAz | default dict -}}
 {{- if .Values.argoRollouts.enabled }}
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -62,6 +63,15 @@ spec:
       labels:
         {{- include "hyperswitch-ucs.selectorLabels" . | nindent 8 }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      topologySpreadConstraints:
+        - maxSkew: {{ dig "maxSkew" 1 $multiAz }}
+          topologyKey: {{ dig "topologyKey" "topology.kubernetes.io/zone" $multiAz | quote }}
+          whenUnsatisfiable: {{ dig "whenUnsatisfiable" "ScheduleAnyway" $multiAz | quote }}
+          labelSelector:
+            matchLabels:
+              {{- include "hyperswitch-ucs.selectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
