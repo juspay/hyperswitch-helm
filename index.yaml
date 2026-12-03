@@ -3,6 +3,60 @@ entries:
   hyperswitch-app:
   - apiVersion: v2
     appVersion: v1.131.0
+    created: "2026-12-03T10:23:00.243634603Z"
+    dependencies:
+    - condition: redis.enabled
+      name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 18.6.1
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.5.38
+    - condition: hyperswitch-card-vault.enabled
+      name: hyperswitch-card-vault
+      repository: https://juspay.github.io/hyperswitch-helm
+      version: 0.1.10
+    - condition: hyperswitch-ucs.enabled
+      name: hyperswitch-ucs
+      repository: https://juspay.github.io/hyperswitch-helm
+      version: 0.1.12
+    - condition: kafka.enabled
+      name: kafka
+      repository: https://charts.bitnami.com/bitnami
+      version: 31.0.0
+    - condition: clickhouse.enabled
+      name: clickhouse
+      repository: https://charts.bitnami.com/bitnami
+      version: 6.3.3
+    - condition: mailhog.enabled
+      name: mailhog
+      repository: https://codecentric.github.io/helm-charts
+      version: 4.0.0
+    - condition: vector.enabled
+      name: vector
+      repository: https://helm.vector.dev
+      version: 0.37.0
+    - alias: ucsConnectorEvents
+      condition: ucsConnectorEvents.enabled
+      name: vector
+      repository: https://helm.vector.dev
+      version: 0.37.0
+    - condition: superposition.enabled
+      name: superposition
+      repository: oci://ghcr.io/juspay/helm-charts
+      version: 0.120.1
+    description: Hyperswitch is a community-led, open payments switch designed to
+      empower digital businesses by providing fast, reliable, and affordable access
+      to the best payments infrastructure.
+    digest: d261d0537d0f59bfdaeaa3f02ac3328e49af06c276de898b97ae1cc9ec255c4d
+    name: hyperswitch-app
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-app-1.3.9/hyperswitch-app-1.3.9.tgz
+    version: 1.3.9
+  - apiVersion: v2
+    appVersion: v1.131.0
     created: "2026-11-27T11:07:07.725961556Z"
     dependencies:
     - condition: redis.enabled
@@ -1298,6 +1352,21 @@ entries:
   hyperswitch-card-vault:
   - apiVersion: v2
     appVersion: 0.9.0
+    created: "2026-12-03T10:23:00.537380708Z"
+    dependencies:
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.5.38
+    description: A Helm chart for creating Hyperswitch Card Vault
+    digest: d1a08d4d6eeaa63f418bb4fb723e6359ba3d9a607412fa4bbe2a518079b552e2
+    name: hyperswitch-card-vault
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-card-vault-0.1.11/hyperswitch-card-vault-0.1.11.tgz
+    version: 0.1.11
+  - apiVersion: v2
+    appVersion: 0.9.0
     created: "2026-10-19T12:51:38.358031555Z"
     dependencies:
     - condition: postgresql.enabled
@@ -1449,6 +1518,16 @@ entries:
   hyperswitch-control-center:
   - apiVersion: v2
     appVersion: v1.40.0
+    created: "2026-12-03T10:23:00.852837561Z"
+    description: A dashboard for Hyperswitch Service
+    digest: 48a2210b590e078f8660f3a570d8598fb0625b84b9220c3ead558b7ee33e2716
+    name: hyperswitch-control-center
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-control-center-1.1.7/hyperswitch-control-center-1.1.7.tgz
+    version: 1.1.7
+  - apiVersion: v2
+    appVersion: v1.40.0
     created: "2026-11-27T11:07:07.921085446Z"
     description: A dashboard for Hyperswitch Service
     digest: 1b0c3d2f53145e11f5167c1ab4234d44f9a8d9baacf6aec3af0da131e3066cd8
@@ -1528,6 +1607,21 @@ entries:
     - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-control-center-1.0.0/hyperswitch-control-center-1.0.0.tgz
     version: 1.0.0
   hyperswitch-encryption-service:
+  - apiVersion: v2
+    appVersion: v0.1.14
+    created: "2026-12-03T10:23:01.1824782Z"
+    dependencies:
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.5.38
+    description: A Helm chart for deploying Hyperswitch encryption-service
+    digest: db1c2efad785a861f01bc155438bf6f81994b4f52b89ead09f9bb6d3b23b72a0
+    name: hyperswitch-encryption-service
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-encryption-service-0.1.14/hyperswitch-encryption-service-0.1.14.tgz
+    version: 0.1.14
   - apiVersion: v2
     appVersion: v0.1.14
     created: "2026-09-21T13:11:02.683979339Z"
@@ -2949,6 +3043,20 @@ entries:
   hyperswitch-ucs:
   - apiVersion: v2
     appVersion: v0.8.0
+    created: "2026-12-03T10:23:01.560826018Z"
+    description: A Helm chart for Hyperswitch UCS Service
+    digest: 37a4e8f3f48e62f5fe35ecbcf38a3835e50b1a26ccf0bd406f28df7810b4a501
+    keywords:
+    - ucs
+    - service
+    - grpc
+    name: hyperswitch-ucs
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-ucs-0.1.14/hyperswitch-ucs-0.1.14.tgz
+    version: 0.1.14
+  - apiVersion: v2
+    appVersion: v0.8.0
     created: "2026-11-27T11:07:08.07945691Z"
     description: A Helm chart for Hyperswitch UCS Service
     digest: cc565538922ebc39b7770b62d3e7323465d02b7004b4027ff9ea9b74436b5c71
@@ -3132,6 +3240,22 @@ entries:
   hyperswitch-web:
   - apiVersion: v2
     appVersion: 0.136.0
+    created: "2026-12-03T10:23:01.917007923Z"
+    description: 'Helm chart for Hyperswitch SDK static Server. This chart allow end
+      user to deploy standalone [SDK](https://github.com/juspay/hyperswitch-web) with
+      different way:   - prebuilt nginx static server (deployment - required a specific
+      docker build)   - autobuild nginx static server (statefulset and assets saved
+      in PVC)  The prebuilt image is suitable for production, no building time. Autobuild
+      is suitable to quick start, assets are built in initContainer and saved in PVC.
+      Nginx container will serve assets'
+    digest: 3c0cd44735db9d54da6af5971cb282ff648b37f850fd4b671ac6351a1f047e22
+    name: hyperswitch-web
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-web-0.2.20/hyperswitch-web-0.2.20.tgz
+    version: 0.2.20
+  - apiVersion: v2
+    appVersion: 0.136.0
     created: "2026-11-27T11:07:08.202314787Z"
     description: 'Helm chart for Hyperswitch SDK static Server. This chart allow end
       user to deploy standalone [SDK](https://github.com/juspay/hyperswitch-web) with
@@ -3306,4 +3430,4 @@ entries:
     urls:
     - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-web-0.2.8/hyperswitch-web-0.2.8.tgz
     version: 0.2.8
-generated: "2026-11-27T11:07:08.202830544Z"
+generated: "2026-12-03T10:23:01.917635613Z"
