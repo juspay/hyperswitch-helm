@@ -7,25 +7,18 @@ on:
       - sync-custom-ucs-version     # custom-releases
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   sync-ucs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Generate GitHub App Token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.HYPERSWITCH_BOT_APP_ID }}
-          private-key: ${{ secrets.HYPERSWITCH_BOT_APP_PRIVATE_KEY }}
-
       - name: Determine sync configuration
         id: config
+        env:
+          EVENT_TYPE: ${{ github.event.action }}
         run: |
-          EVENT_TYPE="${{ github.event.action }}"
           echo "branch=deployments" >> $GITHUB_OUTPUT
           if [ "$EVENT_TYPE" = "sync-ucs-updates" ]; then
             echo "tag_prefix=ucs-" >> $GITHUB_OUTPUT
@@ -39,28 +32,30 @@ jobs:
           fi
 
       - name: Checkout target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.config.outputs.branch }}
-          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure Git
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
+          git config --local credential.https://github.com.helper '!gh auth git-credential'
 
       - name: Generate and validate tag
         id: generate_tag
+        env:
+          SOURCE_REF: ${{ github.event.client_payload.version_tag }}
+          TAG_PREFIX: ${{ steps.config.outputs.tag_prefix }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Check if version_tag is provided in client_payload
-          if [ -z "${{ github.event.client_payload.version_tag }}" ]; then
+          if [ -z "$SOURCE_REF" ]; then
             echo "❌ version_tag not provided in client_payload"
             exit 1
           fi
-
-          SOURCE_REF="${{ github.event.client_payload.version_tag }}"
-          TAG_PREFIX="${{ steps.config.outputs.tag_prefix }}"
 
           echo "Using version_tag from client_payload: $SOURCE_REF"
           echo "Using tag prefix: $TAG_PREFIX"
@@ -70,7 +65,9 @@ jobs:
 
           # Check if tag already exists on remote
           echo "Checking if tag '$NEW_TAG' already exists..."
-          if git ls-remote --tags origin | grep -q "refs/tags/$NEW_TAG$"; then
+          git check-ref-format "refs/tags/$NEW_TAG"
+          remote_tag=$(git ls-remote --refs --tags origin "refs/tags/$NEW_TAG")
+          if [[ -n "$remote_tag" ]]; then
             echo "❌ Tag '$NEW_TAG' already exists"
             exit 1
           fi
@@ -81,10 +78,13 @@ jobs:
 
       - name: Merge latest changes from main
         id: merge_step
+        env:
+          TARGET_BRANCH: ${{ steps.config.outputs.branch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
           git merge origin/main -X theirs --no-edit
-          if [ -n "$(git log origin/${{ steps.config.outputs.branch }}..HEAD --oneline)" ]; then
+          if [ -n "$(git log "origin/$TARGET_BRANCH..HEAD" --oneline)" ]; then
             echo "has_merge_updates=true" >> $GITHUB_OUTPUT
             echo "Merge brought updates from main"
           else
@@ -93,8 +93,10 @@ jobs:
           fi
 
       - name: Download UCS configuration files
+        env:
+          SOURCE_REF: ${{ steps.generate_tag.outputs.target_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          SOURCE_REF="${{ steps.generate_tag.outputs.target_ref }}"
           # A merge image is tagged <sha10>-release-fast, which is not a git ref;
           # without the suffix it is the commit. A release tag has no suffix.
           BASE_URL="https://raw.githubusercontent.com/juspay/connector-service/${SOURCE_REF%-release-fast}/config"
@@ -106,13 +108,13 @@ jobs:
 
           # Download specific configuration files with error handling
           echo "Downloading sandbox.toml..."
-          curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          curl -fsSL -H "Authorization: token $GH_TOKEN" \
                -H "Accept: application/vnd.github.v3.raw" \
                "${BASE_URL}/sandbox.toml" \
                -o charts/hyperswitch-ucs/configs/ucs-sandbox.toml
 
           echo "Downloading production.toml..."
-          curl -fsSL -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+          curl -fsSL -H "Authorization: token $GH_TOKEN" \
                -H "Accept: application/vnd.github.v3.raw" \
                "${BASE_URL}/production.toml" \
                -o charts/hyperswitch-ucs/configs/ucs-production.toml
@@ -121,11 +123,12 @@ jobs:
 
       - name: Update UCS version & chart version
         id: update_versions
+        env:
+          SOURCE_REF: ${{ steps.generate_tag.outputs.target_ref }}
+          TAG_PREFIX: ${{ steps.config.outputs.tag_prefix }}
         run: |
-          SOURCE_REF="${{ steps.generate_tag.outputs.target_ref }}"
           VALUES_FILE="charts/hyperswitch-ucs/values.yaml"
           CHART_FILE="charts/hyperswitch-ucs/Chart.yaml"
-          TAG_PREFIX="${{ steps.config.outputs.tag_prefix }}"
 
           echo "Updating tag version and chart version with hyperswitch-ucs reference: $SOURCE_REF"
           echo "Tag prefix: $TAG_PREFIX"
@@ -135,21 +138,22 @@ jobs:
           sudo chmod +x /usr/local/bin/yq
 
           echo "Updating UCS image tag → $SOURCE_REF"
-          yq eval ".image.tag = \"$SOURCE_REF\"" -i $VALUES_FILE
+          yq eval '.image.tag = strenv(SOURCE_REF)' -i "$VALUES_FILE"
 
           MAIN_CHART_VERSION=$(git show origin/main:$CHART_FILE | yq eval ".version" -)
           SRC_HYPH=$(echo "$SOURCE_REF" | tr '.' '-')
           CHART_VERSION="$MAIN_CHART_VERSION-$TAG_PREFIX$SRC_HYPH"
           echo "Updating chart version → $CHART_VERSION"
           echo "Converting hyperswitch-ucs version $SOURCE_REF to chart version $CHART_VERSION (using main branch version $MAIN_CHART_VERSION as prefix)"
-          yq eval ".version = \"$CHART_VERSION\"" -i $CHART_FILE
+          export CHART_VERSION
+          yq eval '.version = strenv(CHART_VERSION)' -i "$CHART_FILE"
 
           echo "chart_version=$CHART_VERSION" >> $GITHUB_OUTPUT
 
           echo "Image tag and chart version updated successfully"
 
       - name: Setup Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
           version: 'v3.14.0'
 
@@ -166,9 +170,11 @@ jobs:
 
       - name: Check for changes
         id: check_changes
+        env:
+          HAS_MERGE_UPDATES: ${{ steps.merge_step.outputs.has_merge_updates }}
         run: |
           # Check for both file changes and merge updates
-          if git diff --quiet && [ -z "$(git status --porcelain)" ] && [ "${{ steps.merge_step.outputs.has_merge_updates }}" != "true" ]; then
+          if git diff --quiet && [ -z "$(git status --porcelain)" ] && [ "$HAS_MERGE_UPDATES" != "true" ]; then
             echo "No changes detected"
             echo "changes=false" >> $GITHUB_OUTPUT
           else
@@ -177,16 +183,16 @@ jobs:
             # Show what changed for debugging
             echo "Git status:"
             git status --porcelain
-            echo "Merge updates: ${{ steps.merge_step.outputs.has_merge_updates }}"
+            echo "Merge updates: $HAS_MERGE_UPDATES"
           fi
 
       - name: Commit and push changes
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          SOURCE_REF: ${{ steps.generate_tag.outputs.target_ref }}
+          CHART_VERSION: ${{ steps.update_versions.outputs.chart_version }}
+          TAG: ${{ steps.generate_tag.outputs.tag }}
         run: |
-          SOURCE_REF="${{ steps.generate_tag.outputs.target_ref }}"
-          CHART_VERSION="${{ steps.update_versions.outputs.chart_version }}"
-          TAG="${{ steps.generate_tag.outputs.tag }}"
-
           COMMIT_TITLE="chore: sync UCS updates from $SOURCE_REF"
           SERVICE_SECTION="Service versions: Updated UCS version to $SOURCE_REF"
 
@@ -211,19 +217,31 @@ jobs:
 
           git commit -m "$COMMIT_MSG"
 
+      - name: Generate GitHub App Token
+        if: steps.check_changes.outputs.changes == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          permission-contents: write
+          app-id: ${{ secrets.HYPERSWITCH_BOT_APP_ID }}
+          private-key: ${{ secrets.HYPERSWITCH_BOT_APP_PRIVATE_KEY }}
+
       - name: Create and push tag
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          TAG: ${{ steps.generate_tag.outputs.tag }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          git tag "${{ steps.generate_tag.outputs.tag }}"
-          git push origin HEAD "${{ steps.generate_tag.outputs.tag }}"
+          git tag "$TAG"
+          git push origin HEAD "$TAG"
 
       - name: Summary
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          SOURCE_REF: ${{ steps.generate_tag.outputs.target_ref }}
+          CHART_VERSION: ${{ steps.update_versions.outputs.chart_version }}
+          TAG: ${{ steps.generate_tag.outputs.tag }}
         run: |
-          SOURCE_REF="${{ steps.generate_tag.outputs.target_ref }}"
-          CHART_VERSION="${{ steps.update_versions.outputs.chart_version }}"
-          TAG="${{ steps.generate_tag.outputs.tag }}"
-
           echo "UCS sync completed successfully!"
           echo "Source ref: $SOURCE_REF"
           echo "Chart version: $CHART_VERSION"
