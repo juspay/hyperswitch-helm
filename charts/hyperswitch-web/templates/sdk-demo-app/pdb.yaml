@@ -1,0 +1,16 @@
+{{- $pdb := .Values.sdkDemo.podDisruptionBudget | default dict }}
+{{- if and .Values.sdkDemo.enabled (eq $pdb.enabled true) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Values.sdkDemo.labels.app }}-v0o35o4
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.sdkDemo.labels.app }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  {{- include "sdk.pdbLimits" $pdb | nindent 2 }}
+  selector:
+    matchLabels:
+      {{- include "sdk.demoPodSelectorLabels" . | nindent 6 }}
+{{- end }}

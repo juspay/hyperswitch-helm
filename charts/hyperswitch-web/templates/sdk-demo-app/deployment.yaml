@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.sdkDemo.multiAz | default dict -}}
 {{- if .Values.sdkDemo.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -27,7 +28,13 @@ spec:
       labels:
         app: {{ .Values.sdkDemo.labels.app }}
         version: v0o35o4
+        {{- if or (eq (.Values.sdkDemo.podDisruptionBudget | default dict).enabled true) (eq $multiAz.enabled true) }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- end }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      {{- include "sdk.topologySpreadConstraints" (dict "root" . "selector" "sdk.demoPodSelectorLabels") | nindent 6 }}
+      {{- end }}
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
