@@ -1,6 +1,6 @@
 # hyperswitch-encryption-service
 
-![Version: 0.1.13](https://img.shields.io/badge/Version-0.1.13-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.14](https://img.shields.io/badge/AppVersion-v0.1.14-informational?style=flat-square)
+![Version: 0.1.14](https://img.shields.io/badge/Version-0.1.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.14](https://img.shields.io/badge/AppVersion-v0.1.14-informational?style=flat-square)
 
 "application"
 A Helm chart for deploying Hyperswitch encryption-service
@@ -243,9 +243,16 @@ secrets:
 | livenessProbe.periodSeconds | int | `10` |  |
 | livenessProbe.successThreshold | int | `1` |  |
 | livenessProbe.timeoutSeconds | int | `5` |  |
+| multiAz.enabled | bool | `false` | Prefer to spread this workload's replicas across zones. Enable independently of the PDB. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label identifying a topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it. |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for the key manager. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | podLabels | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
 | postgresql.architecture | string | `"standalone"` |  |

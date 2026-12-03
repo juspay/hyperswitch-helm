@@ -253,3 +253,9 @@ true
 false
 {{- end -}}
 {{- end -}}
+
+{{/* Release-scoped labels for the vault's disruption budget and topology spread constraint. */}}
+{{- define "hyperswitch-card-vault.podSelectorLabels" -}}
+app: hyperswitch-card-vault
+{{ include "hyperswitch-card-vault.selectorLabels" . }}
+{{- end -}}
