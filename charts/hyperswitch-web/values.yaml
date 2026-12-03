@@ -6,6 +6,16 @@ global:
 
 sdkDemo:
   enabled: true
+  multiAz:
+    # -- Spread SDK demo replicas using the top-level multiAz topology settings.
+    enabled: false
+  podDisruptionBudget:
+    # -- Create a PodDisruptionBudget for the SDK demo. Enabling either demo option adds a release label and rolls the existing demo pods.
+    enabled: false
+    # -- Minimum available pods (count or percentage). Defaults to 50% when both limits are unset.
+    minAvailable: null
+    # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+    maxUnavailable: null
   # Number of replicas to be used for the application
   replicas: 1
   # Wait time allowed for the deployment before the deployment is marked as failed
@@ -42,6 +52,24 @@ sdkDemo:
 
 # -- deployment/statefulset replicas
 replicaCount: 1
+
+multiAz:
+  # -- Prefer to spread this workload's replicas across zones. Enable independently of the PDB.
+  enabled: false
+  # -- Node label identifying a topology domain.
+  topologyKey: topology.kubernetes.io/zone
+  # -- Maximum difference in matching pod counts between eligible topology domains.
+  maxSkew: 1
+  # -- Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it.
+  whenUnsatisfiable: ScheduleAnyway
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget for the Web SDK.
+  enabled: false
+  # -- Minimum available pods (count or percentage). Defaults to 50% when both limits are unset.
+  minAvailable: null
+  # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+  maxUnavailable: null
 
 autoBuild:
   # -- enable npm auto build

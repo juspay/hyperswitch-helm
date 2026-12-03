@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.multiAz | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -35,6 +36,15 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      topologySpreadConstraints:
+        - maxSkew: {{ dig "maxSkew" 1 $multiAz }}
+          topologyKey: {{ dig "topologyKey" "topology.kubernetes.io/zone" $multiAz | quote }}
+          whenUnsatisfiable: {{ dig "whenUnsatisfiable" "ScheduleAnyway" $multiAz | quote }}
+          labelSelector:
+            matchLabels:
+              {{- include "hyperswitch-encryption-service.selectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
