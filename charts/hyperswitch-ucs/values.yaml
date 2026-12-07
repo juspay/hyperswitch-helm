@@ -330,6 +330,24 @@ config:
     # -- Optional HTTP proxy URL; leave null for direct connections
     # @section -- Connector Service Configurations
     http_url: null
+  events:
+    # -- Enable Kafka event publishing. Set brokers for your deployment before enabling.
+    # @section -- Connector Service Configurations
+    enabled: false
+    connector_events:
+      # -- Raw connector-event topic. Match ucsConnectorEvents.source.topic in hyperswitch-app.
+      # @section -- Connector Service Configurations
+      topic: unified-connector-service-events
+  lineage:
+    # -- Copy lineage fields from the router header onto events.
+    # @section -- Connector Service Configurations
+    enabled: true
+    # -- Header carrying lineage fields.
+    # @section -- Connector Service Configurations
+    header_name: "x-lineage-ids"
+    # -- Prefix for lineage fields in events. An empty prefix keeps their original names.
+    # @section -- Connector Service Configurations
+    field_prefix: ""
   # Any key under `config` may also be written as a secret or a reference instead of a
   # plain value (same conventions as the hyperswitch-app chart):
   #   token: { _secret: "value" }                     -> chart-managed Secret, key CS__…__TOKEN

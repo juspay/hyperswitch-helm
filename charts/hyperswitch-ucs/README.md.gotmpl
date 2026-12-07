@@ -51,6 +51,20 @@ helm uninstall hyperswitch-ucs -n hyperswitch
 
 ## Configuration
 
+### Publishing connector events to Hyperswitch
+
+Set `config.events.enabled: true` and configure `config.events.brokers` to match
+the brokers in `ucsConnectorEvents.source.bootstrapServers` on the
+`hyperswitch-app` release. Its normalizer reads the raw topic set by
+`ucsConnectorEvents.source.topic`. Both charts default that hop to
+`unified-connector-service-events`. The normalizer and ClickHouse use a
+separate topic set by `ucsConnectorEvents.normalized.topic` in `hyperswitch-app`.
+
+When upgrading an installation that relied on the previous TOML topic default,
+set `config.events.connector_events.topic: unified-connector-service-connector-events`
+explicitly to keep publishing to the existing topic. Keep the normalizer source
+on that topic as well. Leave lineage enabled so events carry the merchant ID.
+
 The following table lists the configurable parameters of the hyperswitch-ucs chart and their default values.
 
 {{ template "chart.valuesSection" . }}

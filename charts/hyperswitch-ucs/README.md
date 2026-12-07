@@ -1,6 +1,6 @@
 # hyperswitch-ucs
 
-![Version: 0.1.14](https://img.shields.io/badge/Version-0.1.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
+![Version: 0.1.15](https://img.shields.io/badge/Version-0.1.15-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
 
 A Helm chart for Hyperswitch UCS Service
 
@@ -47,6 +47,20 @@ helm uninstall hyperswitch-ucs -n hyperswitch
 ```
 
 ## Configuration
+
+### Publishing connector events to Hyperswitch
+
+Set `config.events.enabled: true` and configure `config.events.brokers` to match
+the brokers in `ucsConnectorEvents.source.bootstrapServers` on the
+`hyperswitch-app` release. Its normalizer reads the raw topic set by
+`ucsConnectorEvents.source.topic`. Both charts default that hop to
+`unified-connector-service-events`. The normalizer and ClickHouse use a
+separate topic set by `ucsConnectorEvents.normalized.topic` in `hyperswitch-app`.
+
+When upgrading an installation that relied on the previous TOML topic default,
+set `config.events.connector_events.topic: unified-connector-service-connector-events`
+explicitly to keep publishing to the existing topic. Keep the normalizer source
+on that topic as well. Leave lineage enabled so events carry the merchant ID.
 
 The following table lists the configurable parameters of the hyperswitch-ucs chart and their default values.
 
@@ -136,6 +150,11 @@ The following table lists the configurable parameters of the hyperswitch-ucs cha
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| config.events.connector_events.topic | string | `"unified-connector-service-events"` | Raw connector-event topic. Match ucsConnectorEvents.source.topic in hyperswitch-app. |
+| config.events.enabled | bool | `false` | Enable Kafka event publishing. Set brokers for your deployment before enabling. |
+| config.lineage.enabled | bool | `true` | Copy lineage fields from the router header onto events. |
+| config.lineage.field_prefix | string | `""` | Prefix for lineage fields in events. An empty prefix keeps their original names. |
+| config.lineage.header_name | string | `"x-lineage-ids"` | Header carrying lineage fields. |
 | config.log.console.enabled | bool | `true` | Enable console logging |
 | config.log.console.level | string | `"DEBUG"` | Log level (DEBUG, INFO, WARN, ERROR) |
 | config.log.console.log_format | string | `"json"` | Log format (json, text) |
