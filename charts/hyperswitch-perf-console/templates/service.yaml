@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "perf-console.fullname" . }}
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "perf-console.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}
+    - name: grafana
+      port: {{ .Values.service.grafanaPort }}
+      targetPort: grafana
+      {{- if and (eq .Values.service.type "NodePort") .Values.service.grafanaNodePort }}
+      nodePort: {{ .Values.service.grafanaNodePort }}
+      {{- end }}

@@ -1,0 +1,71 @@
+{{- if .Values.faults.kubernetes.enabled }}
+{{- if not .Values.serviceAccount.create }}
+{{- fail "faults.kubernetes.enabled needs serviceAccount.create, so the role binding has a subject" }}
+{{- end }}
+{{- range $namespace := include "perf-console.faultNamespaces" . | fromJsonArray }}
+---
+# Lets the console scale a target deployment to zero and back during an outage drill.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "perf-console.fullname" $ }}-faults
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "perf-console.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "perf-console.fullname" $ }}-faults
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "perf-console.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "perf-console.fullname" $ }}-faults
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "perf-console.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- if .Values.faults.kubernetes.hardOutage }}
+---
+# Hard outages confirm that pods have stopped by reading each node's kubelet pod list.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "perf-console.fullname" . }}-{{ .Release.Namespace }}-kubelet-pods
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["nodes/proxy"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "perf-console.fullname" . }}-{{ .Release.Namespace }}-kubelet-pods
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "perf-console.fullname" . }}-{{ .Release.Namespace }}-kubelet-pods
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "perf-console.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}

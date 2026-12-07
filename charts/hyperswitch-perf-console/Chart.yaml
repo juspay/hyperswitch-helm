@@ -1,0 +1,13 @@
+apiVersion: v2
+name: hyperswitch-perf-console
+description: Testbench, the Hyperswitch performance and reliability console. Runs k6 load scenarios and infrastructure fault drills against a Hyperswitch deployment.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - hyperswitch
+  - load-testing
+  - k6
+  - reliability
+sources:
+  - https://github.com/juspay/hyperswitch/tree/main/loadtest

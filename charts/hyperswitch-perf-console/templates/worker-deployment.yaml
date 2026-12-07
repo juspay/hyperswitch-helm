@@ -1,0 +1,78 @@
+{{- if .Values.workers.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "perf-console.fullname" . }}-worker
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.workers.replicas }}
+  selector:
+    matchLabels:
+      {{- include "perf-console.workerSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "perf-console.workerSelectorLabels" . | nindent 8 }}
+    spec:
+      # Workers only call out to the console and the services under test; they need no API access.
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        # The worker image runs as user `worker`, created after `node` (1000).
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      # Workers stop load on SIGTERM and drain for up to 10s before uploading.
+      terminationGracePeriodSeconds: 75
+      containers:
+        - name: worker
+          image: {{ include "perf-console.workerImage" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.console.securityContext | nindent 12 }}
+          env:
+            - name: LOADTEST_CONTROL_PLANE_URL
+              value: {{ printf "http://%s:%v" (include "perf-console.fullname" .) .Values.service.port | quote }}
+            - name: LOADTEST_WORKER_ENROLLMENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "perf-console.secretName" . }}
+                  key: LOADTEST_WORKER_ENROLLMENT_TOKEN
+            - name: LOADTEST_WORKER_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: LOADTEST_WORKER_TPS
+              value: {{ .Values.workers.tps | quote }}
+            - name: LOADTEST_WORKER_VUS
+              value: {{ .Values.workers.vus | quote }}
+          resources:
+            {{- toYaml .Values.workers.resources | nindent 12 }}
+          volumeMounts:
+            # Holds the worker identity issued at enrolment. A replaced pod enrols again.
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- with .Values.workers.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.workers.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.workers.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

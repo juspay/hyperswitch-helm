@@ -1,0 +1,25 @@
+{{- $origin := urlParse (include "perf-console.origin" .) }}
+{{- $localPort := default (ternary "443" "80" (eq $origin.scheme "https")) (regexFind "[0-9]+$" $origin.host) }}
+Testbench (performance console) is installed.
+
+{{- if .Values.ingress.enabled }}
+
+Open {{ include "perf-console.origin" . }} and sign in as "{{ .Values.admin.username }}".
+{{- else }}
+
+Port-forward and open {{ include "perf-console.origin" . }}, signing in as "{{ .Values.admin.username }}":
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "perf-console.fullname" . }} {{ $localPort }}:{{ .Values.service.port }}
+{{- end }}
+
+Target under test (first-boot defaults, editable in Settings):
+  Router:       {{ include "perf-console.routerUrl" . }}
+  PM service:   {{ include "perf-console.paymentMethodUrl" . }}
+  Superposition: {{ include "perf-console.superpositionUrl" . }}
+  PostgreSQL:   {{ include "perf-console.databaseHost" . }}
+
+Load tests send real traffic. Point the console only at environments you intend to test.
+{{- if .Values.workers.enabled }}
+
+{{ .Values.workers.replicas }} {{ ternary "worker enrols" "workers enrol" (eq (int .Values.workers.replicas) 1) }} automatically; check Settings for heartbeats.
+{{- end }}

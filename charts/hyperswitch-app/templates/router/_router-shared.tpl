@@ -352,8 +352,19 @@ spec:
           {{- end }}
           {{- include "postgresql.secrets.envs" $root | nindent 12 }}
           {{- include "hyperswitch.configToEnvRefs" (dict "config" $configs "prefix" "ROUTER" "context" $root) | nindent 12 }}
+          {{- /* The main router and the payment method modular service call each other. Point each at
+                 the other's in-cluster Service unless the address is set in configs. Full names end in
+                 cluster.local, which the default proxy.bypass_proxy_hosts already exempts. */}}
+          {{- $pmm := default dict $root.Values.paymentMethodModular }}
+          {{- if and (not $key) $pmm.enabled (not (dig "micro_services" "payment_methods_base_url" "" $server.configs)) }}
+            - name: ROUTER__MICRO_SERVICES__PAYMENT_METHODS_BASE_URL
+              value: {{ printf "http://%s.%s.svc.cluster.local" (include "hyperswitch.router.name" (dict "root" $root "key" "paymentMethodModular")) $root.Release.Namespace | quote }}
+          {{- end }}
           {{- if $key }}
           {{- $deltas := dict "ROUTER__MASTER_DATABASE__HOST" (include "hyperswitch.router.masterHost" .) "ROUTER__REPLICA_DATABASE__HOST" (include "hyperswitch.router.replicaHost" .) }}
+          {{- if and (eq $key "paymentMethodModular") (not (dig "internal_services" "payments_base_url" "" $server.configs)) }}
+          {{- $_ := set $deltas "ROUTER__INTERNAL_SERVICES__PAYMENTS_BASE_URL" (printf "http://%s.%s.svc.cluster.local" (include "hyperswitch.router.name" (dict "root" $root "key" "")) $root.Release.Namespace) }}
+          {{- end }}
           {{- with $svc.configs }}
           {{- $deltas = merge (include "hyperswitch.configToEnvVars" (dict "config" . "prefix" "ROUTER" "context" $root) | fromYaml) $deltas }}
           {{- end }}

@@ -1,0 +1,61 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.badgesSection" . }}
+
+{{ template "chart.description" . }}
+
+{{ template "chart.sourcesSection" . }}
+
+Testbench is opt-in. It is a separate release from `hyperswitch-stack`, so install it only where
+you want to run load and reliability tests. Load tests send real traffic: point it only at
+environments you intend to test, and keep the generator off the nodes that run Hyperswitch.
+
+## Install alongside hyperswitch-stack
+
+```bash
+# 1. Hyperswitch, as usual
+helm install hypers-v1 hyperswitch/hyperswitch-stack -n hyperswitch
+
+# 2. Build and push the console image (no public image is published yet)
+#    From the hyperswitch repository root:
+docker build -f loadtest/console/Dockerfile -t <registry>/hyperswitch-perf-console:<tag> .
+docker build -f loadtest/worker/Dockerfile -t <registry>/hyperswitch-perf-console-worker:<tag> .
+
+# 3. Generate the admin password hash (type the password, at least 12 characters, then Ctrl-D)
+docker run --rm -i <registry>/hyperswitch-perf-console:<tag> node scripts/password.mjs
+
+# 4. Install the console in its own namespace
+helm install perf hyperswitch/hyperswitch-perf-console -n hyperswitch-perf --create-namespace \
+  --set image.repository=<registry>/hyperswitch-perf-console --set image.tag=<tag> \
+  --set hyperswitch.releaseName=hypers-v1 --set hyperswitch.namespace=hyperswitch \
+  --set console.origin=http://127.0.0.1:4174 \
+  --set-string secrets.adminPasswordHash='scrypt:...' \
+  --set-string secrets.routerAdminApiKey=<router admin key>
+
+kubectl port-forward -n hyperswitch-perf svc/perf-hyperswitch-perf-console 4174:4174
+```
+
+Service URLs are derived from `hyperswitch.releaseName` and `hyperswitch.namespace`. They seed the
+console's configuration on first boot only; afterwards, Settings in the console is the source of
+truth and is stored on the data volume.
+
+## What it deploys
+
+- One console pod (never more: it keeps its state in SQLite on the data volume), with a
+  PersistentVolumeClaim that is kept on uninstall.
+- A Service with the console port (4174) and the Grafana embed port (4176). Embedded Grafana panels
+  need their own same-site hostname: set `ingress.grafanaHost`.
+- Optional load workers (`workers.enabled`) that enrol with the console and run one TPS shard each.
+- Optional fault-drill permissions (`faults.kubernetes.enabled`) to scale target deployments, such as
+  the card vault, to zero and back. These need the `Dockerfile.cloud` image, which includes kubectl.
+  Cloud database failover drills use cloud identity instead: annotate `serviceAccount`.
+
+## Requirements
+
+- An existing PostgreSQL account with `SELECT` on `payment_intent` for payment reconciliation.
+  The chart never creates database roles.
+- A Router admin API key, used to create fixture merchants.
+- An ingress that allows long-lived server-sent events (idle timeout of at least 90 seconds) and,
+  with workers, uploads of up to 2 GB.
+
+{{ template "chart.valuesSection" . }}

@@ -1,0 +1,101 @@
+# Overrides for running Hyperswitch as a load-test target with the Testbench console
+# (charts/hyperswitch-perf-console). Use on top of your own values:
+#
+#   helm upgrade --install hypers-v1 charts/hyperswitch-app -n hyperswitch \
+#     -f charts/hyperswitch-app/values-loadtest.yaml -f my-values.yaml
+#
+# Not for production: the scheduler is off, so delayed jobs (payment sync, retries) do not
+# run, and the internal API key below is a placeholder you must replace.
+
+services:
+  # The scheduler is not needed for load tests. Each service opens its own database
+  # pools, and with these two running a small database runs out of connections.
+  consumer:
+    enabled: false
+  producer:
+    enabled: false
+
+server:
+  # Replace the pod instead of overlapping old and new: two routers at once can exhaust
+  # a small database's connections and leave the new pod unable to start.
+  strategy:
+    type: Recreate
+    rollingUpdate: null
+  configs:
+    # The default proxy URLs are placeholders. With the proxy on, calls to in-cluster
+    # services by short name (the card vault) are sent to it and fail.
+    proxy:
+      enabled: false
+    # Each service opens four pools of this size. Sized for a database that allows
+    # about 80 connections (db.t4g.micro); raise for a larger one.
+    master_database:
+      pool_size: "5"
+    replica_database:
+      pool_size: "5"
+    connectors:
+      hyperswitch_vault:
+        base_url: http://hyperswitch-vault
+    # The router and the payment method modular service authenticate to each other with
+    # this key. Both read it from the release Secret. Replace the value.
+    internal_merchant_id_profile_id_auth:
+      enabled: true
+      primary_internal_api_key:
+        _secret: "replace-with-a-long-random-key"
+
+# The payment method APIs run from their own image; the router image has no /v2 routes.
+paymentMethodModular:
+  enabled: true
+  image: juspaydotin/hyperswitch-modular-pm
+  strategy:
+    type: Recreate
+  configs:
+    micro_services:
+      payment_methods_prefix: v2
+    master_database:
+      pool_size: "3"
+    replica_database:
+      pool_size: "3"
+  # This image serves its health check under the /v2 prefix only.
+  livenessProbe:
+    failureThreshold: 3
+    httpGet:
+      path: /v2/health
+      port: 8080
+      scheme: HTTP
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    successThreshold: 1
+    timeoutSeconds: 1
+  readinessProbe:
+    failureThreshold: 3
+    httpGet:
+      path: /v2/health
+      port: 8080
+      scheme: HTTP
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    successThreshold: 1
+    timeoutSeconds: 1
+
+initDB:
+  migration:
+    # The payment method modular image needs the v2-compatible schema.
+    v2Compatible: true
+
+# The card vault, connector service and Superposition are all used by the test flows.
+hyperswitch-card-vault:
+  enabled: true
+hyperswitch-ucs:
+  enabled: true
+superposition:
+  enabled: true
+
+# Not used by the test flows.
+kafka:
+  enabled: false
+clickhouse:
+  enabled: false
+mailhog:
+  enabled: false
+vector:
+  enabled: false

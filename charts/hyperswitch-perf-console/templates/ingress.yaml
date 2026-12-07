@@ -1,0 +1,50 @@
+{{- if .Values.ingress.enabled }}
+{{- $host := required "ingress.host is required when the ingress is enabled" .Values.ingress.host }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "perf-console.fullname" . }}
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tlsSecretName }}
+  tls:
+    - secretName: {{ .Values.ingress.tlsSecretName }}
+      hosts:
+        - {{ $host | quote }}
+        {{- with .Values.ingress.grafanaHost }}
+        - {{ . | quote }}
+        {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "perf-console.fullname" . }}
+                port:
+                  name: http
+    {{- with .Values.ingress.grafanaHost }}
+    # Grafana panels are served from their own origin; route only this host to the embed port.
+    - host: {{ . | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "perf-console.fullname" $ }}
+                port:
+                  name: grafana
+    {{- end }}
+{{- end }}

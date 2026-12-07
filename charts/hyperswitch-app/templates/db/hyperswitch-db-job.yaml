@@ -66,6 +66,16 @@ spec:
               # themselves live at the diesel default ./migrations, so nothing else is lost.
               rm -f diesel.toml
               diesel migration --database-url postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:5432/$DBNAME run
+              {{- if .Values.initDB.migration.v2Compatible }}
+              # The payment method modular service reads columns that only the v2-compatible
+              # migrations add. They work with the v1 router too. Same procedure as
+              # `just migrate_v2_compatible`: copy them beside the v1 migrations with an "8"
+              # prefix so they sort after, then run again. v2_migrations are not applied.
+              for dir in v2_compatible_migrations/*/; do
+                [ -d "$dir" ] && cp -r "$dir" "migrations/8$(basename "$dir")"
+              done
+              diesel migration --database-url postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$POSTGRES_HOST:5432/$DBNAME run
+              {{- end }}
               # Required by v1.131.0 before the HTTP server starts; upstream migrations do
               # not seed it. Preserve an operator's existing callback rollout policy.
               PGPASSWORD="$POSTGRES_PASSWORD" psql --host="$POSTGRES_HOST" \

@@ -1,0 +1,31 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "perf-console.fullname" . }}
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "perf-console.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # Browsers reach the console only through the ingress controller.
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.networkPolicy.ingressControllerNamespaceSelector | nindent 12 }}
+      ports:
+        - port: http
+        - port: grafana
+    {{- if .Values.workers.enabled }}
+    # Workers poll for jobs and upload recordings.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "perf-console.workerSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: http
+    {{- end }}
+{{- end }}

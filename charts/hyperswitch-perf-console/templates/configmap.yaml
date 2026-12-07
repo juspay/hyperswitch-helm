@@ -1,0 +1,21 @@
+{{- $config := .Files.Get "files/loadtest.config.json" | fromJson -}}
+{{- $_ := set $config "output" "/data/artifacts" -}}
+{{- $_ := set $config.services "router" (include "perf-console.routerUrl" .) -}}
+{{- $_ := set $config.services "modular_pm" (include "perf-console.paymentMethodUrl" .) -}}
+{{- $_ := set $config.fixtures "router" (include "perf-console.routerUrl" .) -}}
+{{- $_ := set $config.fixtures "admin_api_key" "${ROUTER_ADMIN_API_KEY}" -}}
+{{- $_ := set $config.fixtures.superposition "endpoint" (include "perf-console.superpositionUrl" .) -}}
+{{- $_ := set $config.fixtures.superposition "token" "${SUPERPOSITION_TOKEN}" -}}
+{{- $config = mergeOverwrite $config (deepCopy .Values.seedConfig) -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "perf-console.fullname" . }}
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+data:
+  # Read once, on first boot, when the data volume has no configuration yet.
+  loadtest.config.json: |
+    {{- toPrettyJson $config | nindent 4 }}
+  fault-targets.json: |
+    {{- toPrettyJson .Values.faults.targets | nindent 4 }}

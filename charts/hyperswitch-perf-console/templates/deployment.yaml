@@ -1,0 +1,166 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "perf-console.fullname" . }}
+  labels:
+    {{- include "perf-console.labels" . | nindent 4 }}
+    app.kubernetes.io/component: console
+spec:
+  # The console keeps its state in SQLite on the data volume: exactly one pod, never two at once.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "perf-console.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if not .Values.existingSecret }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.console.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "perf-console.selectorLabels" . | nindent 8 }}
+        {{- with .Values.console.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "perf-console.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.faults.kubernetes.enabled }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.console.podSecurityContext | nindent 8 }}
+      # Cancellation and shutdown allow 60s for k6 to stop and the recorder to drain.
+      terminationGracePeriodSeconds: 75
+      containers:
+        - name: console
+          image: {{ include "perf-console.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.console.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 4174
+            - name: grafana
+              containerPort: 4176
+          envFrom:
+            - secretRef:
+                name: {{ include "perf-console.secretName" . }}
+          env:
+            - name: ORIGIN
+              value: {{ include "perf-console.origin" . | quote }}
+            - name: ADMIN_USERNAME
+              value: {{ .Values.admin.username | quote }}
+            - name: LOADTEST_CONFIG_FILE
+              value: /etc/perf-console/loadtest.config.json
+            {{- if .Values.faults.targets }}
+            - name: LOADTEST_FAULT_TARGETS
+              value: /etc/perf-console/fault-targets.json
+            {{- end }}
+            - name: LOADTEST_ALLOW_CUSTOM_COMMANDS
+              value: {{ .Values.console.allowCustomCommands | quote }}
+            - name: GRAFANA_PROXY_PORT
+              value: "4176"
+            {{- with include "perf-console.grafanaEmbedOrigin" . }}
+            - name: GRAFANA_EMBED_ORIGIN
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.grafana.url }}
+            - name: GRAFANA_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.grafana.user }}
+            - name: GRAFANA_USER
+              value: {{ . | quote }}
+            {{- end }}
+            - name: PGHOST
+              value: {{ include "perf-console.databaseHost" . | quote }}
+            - name: PGPORT
+              value: {{ .Values.hyperswitch.database.port | quote }}
+            - name: PGDATABASE
+              value: {{ .Values.hyperswitch.database.name | quote }}
+            - name: PGUSER
+              value: {{ .Values.hyperswitch.database.user | quote }}
+            {{- with .Values.hyperswitch.database.sslMode }}
+            - name: PGSSLMODE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.hyperswitch.database.caConfigMap }}
+            - name: PGSSLROOTCERT
+              value: /etc/perf-console-db-ca/ca.crt
+            {{- end }}
+            {{- with .Values.console.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.console.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/perf-console
+              readOnly: true
+            - name: shm
+              mountPath: /dev/shm
+            {{- if .Values.hyperswitch.database.caConfigMap }}
+            - name: db-ca
+              mountPath: /etc/perf-console-db-ca
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (include "perf-console.fullname" .) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: config
+          configMap:
+            name: {{ include "perf-console.fullname" . }}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+        {{- if .Values.hyperswitch.database.caConfigMap }}
+        - name: db-ca
+          configMap:
+            name: {{ .Values.hyperswitch.database.caConfigMap }}
+        {{- end }}
+      {{- with .Values.console.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.console.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.console.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
