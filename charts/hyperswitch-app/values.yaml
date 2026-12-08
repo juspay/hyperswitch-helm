@@ -1818,8 +1818,8 @@ hyperswitch-ucs:
     imageRegistry: ghcr.io
     repository: juspay/hyperswitch-prism
     pullPolicy: IfNotPresent
-    # Keep aligned with the published 0.1.12 dependency until chart 0.1.13 is released.
-    tag: "v0.7.0"
+    # Inherit the image tag from the bundled UCS chart. To pin a custom image,
+    # set hyperswitch-ucs.image.tag in your release values.
   imagePullSecrets: []
   nameOverride: ""
 
