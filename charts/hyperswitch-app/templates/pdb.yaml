@@ -5,6 +5,7 @@
   "drainer" .Values.services.drainer.enabled
   "olap" .Values.olap.enabled
   "paymentMethodModular" .Values.paymentMethodModular.enabled
+  "superposition" .Values.superposition.enabled
 }}
 {{- range $component, $settings := .Values.multiAz.components }}
 {{- if not (hasKey $workloads $component) }}
@@ -19,12 +20,16 @@
 {{- else }}
 {{- $name = include (printf "hyperswitch-%s.name" $component) $ }}
 {{- end }}
+{{- $selector := dict }}
+{{- if eq $component "superposition" }}
+{{- $selector = include "hyperswitch-superposition.selectorLabels" $ | fromYaml }}
+{{- end }}
 {{- $namespace := $.Release.Namespace }}
 {{- if eq $component "drainer" }}
 {{- $namespace = include "drainer.namespace" $ }}
 {{- end }}
 ---
-{{ include "hyperswitch.multiAz.pdb" (dict "root" $ "component" $component "name" $name "namespace" $namespace "override" $override) }}
+{{ include "hyperswitch.multiAz.pdb" (dict "root" $ "component" $component "name" $name "namespace" $namespace "override" $override "selector" $selector) }}
 {{- end }}
 {{- end }}
 {{- end }}

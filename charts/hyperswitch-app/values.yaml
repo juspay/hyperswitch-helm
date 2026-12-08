@@ -106,7 +106,7 @@ multiAz:
     minAvailable: "50%"
     # -- Maximum unavailable pods (mutually exclusive with minAvailable)
     maxUnavailable: ""
-  # -- Opt in consumer, producer, drainer, olap or paymentMethodModular with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit.
+  # -- Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; spread its pods with `superposition.affinity`.
   components: {}
 # -- Extra /etc/hosts entries for the router, consumer and producer pods
 # @section -- Global configuration
@@ -2578,6 +2578,23 @@ superposition:
     tls: []
   tolerations: []
   nodeSelector: {}
+  # The subchart has no topologySpreadConstraints field, so `multiAz` cannot spread its pods.
+  # To spread replicas across zones and nodes, use soft pod anti-affinity on its pod labels:
+  # affinity:
+  #   podAntiAffinity:
+  #     preferredDuringSchedulingIgnoredDuringExecution:
+  #       - weight: 100
+  #         podAffinityTerm:
+  #           topologyKey: topology.kubernetes.io/zone
+  #           labelSelector:
+  #             matchLabels:
+  #               app.kubernetes.io/name: superposition
+  #       - weight: 50
+  #         podAffinityTerm:
+  #           topologyKey: kubernetes.io/hostname
+  #           labelSelector:
+  #             matchLabels:
+  #               app.kubernetes.io/name: superposition
   affinity: {}
   istio:
     enabled: false
