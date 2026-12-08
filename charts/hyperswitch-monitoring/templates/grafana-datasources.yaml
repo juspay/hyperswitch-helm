@@ -32,7 +32,7 @@ data:
         database: {{ include "hyperswitch-monitoring.postgresql.database" . }}
         uid: postgres_uid
         jsonData:
-          sslmode: "disable"
+          sslmode: {{ .Values.postgresql.sslmode | default "disable" | quote }}
         secureJsonData:
           password: {{ include "hyperswitch-monitoring.postgresql.password" . }}
  

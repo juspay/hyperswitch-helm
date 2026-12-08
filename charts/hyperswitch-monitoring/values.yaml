@@ -140,7 +140,12 @@ opentelemetry-collector:
           encoding: json
         metrics:
           level: detailed
-          address: ${env:MY_POD_IP}:8888
+          readers:
+            - pull:
+                exporter:
+                  prometheus:
+                    host: ${env:MY_POD_IP}
+                    port: 8888
       extensions:
         - health_check
       pipelines:
@@ -234,11 +239,9 @@ victoria-metrics-k8s-stack:
     spec:
       retentionPeriod: "14"
       storage:
-        volumeClaimTemplate:
-          spec:
-            resources:
-              requests:
-                storage: 20Gi
+        resources:
+          requests:
+            storage: 20Gi
       resources:
         requests:
           cpu: 250m
@@ -249,6 +252,9 @@ victoria-metrics-k8s-stack:
 
   vmcluster:
     enabled: false
+  defaultDatasources:
+    victoriametrics:
+      datasources: []
 
   vmagent:
     enabled: true
@@ -316,6 +322,42 @@ postgresql:
     username: "hyperswitch"
     password: "ZGJwYXNzd29yZDEx"
     database: "hyperswitch"
+  # -- sslmode for the Grafana datasource (use require for RDS)
+  sslmode: "disable"
+
+# Server-side exporters for a database or cache outside the cluster (for example
+# RDS and ElastiCache). Each scrapes what the server itself reports, across all
+# services using it. Both are scraped by vmagent through a VMServiceScrape.
+externalExporters:
+  postgres:
+    # -- Run postgres_exporter against postgresql.primary (same host, user and password as the Grafana datasource)
+    enabled: false
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.17.1
+    # -- Database to connect to; pg_stat_statements there reports statements from every database
+    database: postgres
+    sslmode: require
+    # -- Secret with a "password" key; when empty, postgresql.primary.password is used
+    existingSecret: ""
+    # The user needs pg_monitor, and pg_stat_statements must be installed in the database above.
+    args:
+      - --collector.stat_statements
+    interval: 30s
+    scrapeTimeout: 25s
+    resources:
+      requests: {cpu: 20m, memory: 48Mi}
+      limits: {cpu: 200m, memory: 128Mi}
+  redis:
+    # -- Run redis_exporter against an external Redis
+    enabled: false
+    image: oliver006/redis_exporter:v1.67.0
+    # -- Redis address, for example redis://my-cache.example.com:6379
+    address: ""
+    # -- Secret with a "password" key, when Redis needs AUTH
+    existingSecret: ""
+    interval: 15s
+    resources:
+      requests: {cpu: 10m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 96Mi}
 
 # Grafana ingress configuration
 grafana:

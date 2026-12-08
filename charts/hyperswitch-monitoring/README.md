@@ -2,7 +2,7 @@
 
 Monitoring stack for Hyperswitch including VictoriaMetrics, Loki, Alloy, and Grafana
 
-![Version: 0.2.1](https://img.shields.io/badge/Version-0.2.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
+![Version: 0.2.2](https://img.shields.io/badge/Version-0.2.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
 
 ## Overview
 
@@ -25,7 +25,7 @@ As of 0.2.0, this replaced kube-prometheus-stack and Promtail (see CHANGELOG.md)
 
 ## Custom Dashboards
 
-The monitoring stack includes two custom dashboards:
+The monitoring stack includes these custom dashboards:
 
 1. **Payments Dashboard** (`payments-dashboard.json`):
    - Payment success/failure rates
@@ -38,6 +38,52 @@ The monitoring stack includes two custom dashboards:
    - Network I/O metrics
    - Pod restart counts
    - Resource limits vs actual usage
+
+3. **Hyperswitch App Health** (`app-health-dashboard.json`):
+   - One section per router service (router, payment method service, ...): p50/p95/p99 latency,
+     requests per second, 4xx and 5xx rates, slowest routes, CPU, CPU throttling and memory
+   - UCS: gRPC latency, requests per second, failure rate, latency per connector, the connector
+     API's own latency, CPU and memory
+
+4. **Hyperswitch Redis & Database Latency** (`redis-db-latency-dashboard.json`):
+   - Redis and PostgreSQL latency as the app measures it: p50/p95/p99, slowest Redis operations,
+     slowest tables and queries
+   - What the servers report, next to it: Redis time per command, clients, memory and hit rate;
+     PostgreSQL connections, locks, cache hit ratio, replication lag and per-statement time
+   - Drainer delay, query time and errors
+
+### Turning on the data for the latency dashboards
+
+The two latency dashboards stay empty until the services send metrics. In `hyperswitch-stack`'s values:
+
+```yaml
+hyperswitch-app:
+  server:
+    configs:
+      log:
+        telemetry:
+          metrics_enabled: true   # router, payment method service and drainer: request, Redis and DB latency
+  redis:
+    metrics:
+      enabled: true               # redis_exporter, for the Redis server panels
+      image:
+        repository: bitnamilegacy/redis-exporter   # like the chart's other Bitnami images
+      serviceMonitor:
+        enabled: true
+  postgresql:
+    metrics:
+      enabled: true               # postgres_exporter, for the PostgreSQL server panels
+      image:
+        repository: bitnamilegacy/postgres-exporter
+      serviceMonitor:
+        enabled: true
+```
+
+UCS is a separate release. For the UCS panels, set `serviceMonitor.enabled: true` in its `hyperswitch-ucs` values.
+
+The per-statement PostgreSQL panels also need `pg_stat_statements` loaded
+(`shared_preload_libraries`) and the exporter's `--collector.stat_statements` flag. With a managed
+Redis or PostgreSQL (ElastiCache, RDS), the server panels stay empty; use the provider's metrics instead.
 
 ## Additional Resources
 

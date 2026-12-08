@@ -44,6 +44,9 @@ hyperswitch:
 
 # -- Extra fields deep-merged into the first-boot configuration (files/loadtest.config.json),
 # for example `fixtures.superposition.organization_id`. Secrets belong in `secrets`, not here.
+# Set `environment` (`local`, `gcp`, `aws` or `azure`) here: the console starts with no environment
+# and creates nothing until one is chosen, and choosing it later in Settings discards the keys
+# from `secrets`, which then have to be typed in again.
 seedConfig: {}
 
 admin:

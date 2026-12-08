@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "hyperswitch-monitoring.fullname" . }}-grafana-hyperswitch-overview-dashboard
+  labels:
+    {{- include "hyperswitch-monitoring.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  hyperswitch-overview-dashboard.json: |
+{{ .Files.Get "dashboards/hyperswitch-overview-dashboard.json" | indent 4 }}

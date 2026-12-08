@@ -35,6 +35,20 @@ server:
     connectors:
       hyperswitch_vault:
         base_url: http://hyperswitch-vault
+      # Router releases newer than this chart validate connectors the chart has no URL for
+      # yet, and refuse to start ("base_url must not be empty for payhound"). Add an entry
+      # here for each connector a newer Router image names.
+      payhound:
+        base_url: https://sandbox-api.payhound.com
+      rapidconnect:
+        base_url: https://stg.dw.us.fdcnet.biz/rc
+    # ClickHouse is off below. The default reads its password from the "clickhouse" Secret,
+    # which only the ClickHouse subchart creates, so without this the pods cannot start.
+    analytics:
+      clickhouse:
+        primary_password:
+          _secretRef: null
+          _secret: "unused"
     # The router and the payment method modular service authenticate to each other with
     # this key. Both read it from the release Secret. Replace the value.
     internal_merchant_id_profile_id_auth:
