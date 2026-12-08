@@ -1,0 +1,31 @@
+{{- if .Values.multiAz.enabled }}
+{{- $workloads := dict
+  "consumer" .Values.services.consumer.enabled
+  "producer" .Values.services.producer.enabled
+  "drainer" .Values.services.drainer.enabled
+  "olap" .Values.olap.enabled
+  "paymentMethodModular" .Values.paymentMethodModular.enabled
+}}
+{{- range $component, $settings := .Values.multiAz.components }}
+{{- if not (hasKey $workloads $component) }}
+{{- fail (printf "multiAz.components: unknown component %q" $component) }}
+{{- end }}
+{{- if and (get $workloads $component) $settings (eq $settings.enabled true) }}
+{{- $override := $settings.podDisruptionBudget | default dict }}
+{{- if eq (dig "enabled" $.Values.multiAz.podDisruptionBudget.enabled $override) true }}
+{{- $name := "" }}
+{{- if has $component (list "olap" "paymentMethodModular") }}
+{{- $name = include "hyperswitch.router.name" (dict "root" $ "key" $component) }}
+{{- else }}
+{{- $name = include (printf "hyperswitch-%s.name" $component) $ }}
+{{- end }}
+{{- $namespace := $.Release.Namespace }}
+{{- if eq $component "drainer" }}
+{{- $namespace = include "drainer.namespace" $ }}
+{{- end }}
+---
+{{ include "hyperswitch.multiAz.pdb" (dict "root" $ "component" $component "name" $name "namespace" $namespace "override" $override) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

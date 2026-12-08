@@ -33,7 +33,7 @@ tasks:
         docker run --rm
         -v $(pwd):/helm-docs
         -w /helm-docs
-        jnorwood/helm-docs:latest
+        jnorwood/helm-docs:v1.14.2
         --document-dependency-values=true
         --chart-search-root=charts
     aliases:

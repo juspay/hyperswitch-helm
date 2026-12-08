@@ -1,0 +1,15 @@
+{{- $pdb := .Values.podDisruptionBudget | default dict }}
+{{- if eq $pdb.enabled true }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "sdk.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sdk.labels" . | nindent 4 }}
+spec:
+  {{- include "sdk.pdbLimits" $pdb | nindent 2 }}
+  selector:
+    matchLabels:
+      {{- include "sdk.selectorLabels" . | nindent 6 }}
+{{- end }}

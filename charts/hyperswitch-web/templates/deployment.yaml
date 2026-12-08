@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.multiAz | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,6 +24,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      {{- include "sdk.topologySpreadConstraints" (dict "root" . "selector" "sdk.selectorLabels") | nindent 6 }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

@@ -3,7 +3,7 @@ services:
     enabled: true
     # -- Router version
     # @section -- Services
-    version: "v1.129.0"
+    version: "v1.131.0"
     # -- Router image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -17,7 +17,7 @@ services:
     enabled: true
     # -- Consumer version
     # @section -- Services
-    version: "v1.129.0"
+    version: "v1.131.0"
     # -- Consumer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -28,7 +28,7 @@ services:
     enabled: true
     # -- Producer version
     # @section -- Services
-    version: "v1.129.0"
+    version: "v1.131.0"
     # -- Producer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -39,7 +39,7 @@ services:
     enabled: true
     # -- Drainer version
     # @section -- Services
-    version: "v1.129.0"
+    version: "v1.131.0"
     # -- Drainer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -52,7 +52,7 @@ services:
     host: http://localhost:9050
     # -- SDK version
     # @section -- Services
-    version: 0.135.0
+    version: 0.136.0
     # -- SDK subversion
     # @section -- Services
     subversion: v1
@@ -87,11 +87,10 @@ global:
     managedBy: hyperswitch
   # -- Environmant variables that are to be used by the hyperswitch application services
   env: []
-# Multi-AZ scheduling configuration for the Hyperswitch app workloads.
-# Currently applied to the router only.
+# Multi-AZ settings for the main router and the additional workloads selected below.
 # @section -- Multi-AZ
 multiAz:
-  # -- Enable multi-AZ scheduling (topology spread constraints and PDBs)
+  # -- Enable topology spreading for the main router and opted-in components
   enabled: false
   # -- Topology key used to spread pods across failure domains
   topologyKey: topology.kubernetes.io/zone
@@ -100,14 +99,15 @@ multiAz:
   # -- Scheduling policy when the spread constraint cannot be satisfied.
   # Allowed values: DoNotSchedule | ScheduleAnyway
   whenUnsatisfiable: ScheduleAnyway
-  # PodDisruptionBudget configuration
   podDisruptionBudget:
-    # -- Create PDBs for the app components
+    # -- Enable a separate PDB for each selected workload unless its component overrides this setting
     enabled: false
     # -- Minimum available pods (mutually exclusive with maxUnavailable)
     minAvailable: "50%"
     # -- Maximum unavailable pods (mutually exclusive with minAvailable)
     maxUnavailable: ""
+  # -- Opt in consumer, producer, drainer, olap or paymentMethodModular with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit.
+  components: {}
 # -- Extra /etc/hosts entries for the router, consumer and producer pods
 # @section -- Global configuration
 hostAliases: []
@@ -523,7 +523,7 @@ server:
         # -- Client Service Name
         service: "dynamo"
       unified_connector_service:
-        # Unified Connector Service Base URL
+        # Set this to the reachable UCS gRPC URL when enabling UCS routing.
         base_url: "http://localhost:8000"
         # Connection Timeout Duration in Seconds
         connection_timeout: "10"
@@ -642,6 +642,8 @@ server:
       tenants:
         public:
           base_url: "http://localhost:8080"
+          # -- Public mTLS webhook ingress URL for connectors requiring mTLS verification
+          mtls_base_url: "http://localhost:8080"
           schema: public
           accounts_schema: "public"
           redis_key_prefix: ""
@@ -764,8 +766,6 @@ server:
       # -- Config to download relay report
       relay_function: report_download_config_relay_function
     revenue_recovery:
-      # monitoring threshold -  120 days
-      monitoring_threshold_in_seconds: 10368000
       retry_algorithm_type: "cascading"
       redis_ttl_in_seconds: 3888000
       # Fallback hour-of-day (UTC, 0-23) the mathmodel retries at when a cluster has no hour-of-day history
@@ -829,6 +829,10 @@ server:
       token: "123456"
       org_id: hyperswitch
       workspace_id: hyperswitch
+      # -- Superposition polling interval in milliseconds (renamed from polling_interval)
+      polling_interval_milliseconds: 15000
+      # -- Superposition request timeout in milliseconds (renamed from request_timeout)
+      request_timeout_milliseconds: 60000
       # -- Fallback config file, used if the live endpoint above is unreachable.
       # backup_file_path: "/superposition/backup-config/superposition_seed.toml"
     # Server configuration
@@ -1392,6 +1396,11 @@ externalPostgresql:
       database: "hyperswitch"
 initDB:
   enable: true
+  paymentCallback:
+    # -- Initial payment_callback mode: legacy, migration, or enforced. Inserts only if absent;
+    # existing database policy is preserved. Migration issues tokenized URLs while accepting
+    # callbacks from older flows. Applies to the migration connection's default schema only.
+    mode: migration
   checkPGisUp:
     imageRegistry: docker.io
     image: bitnamilegacy/postgresql:16.1.0-debian-11-r18
@@ -1638,6 +1647,169 @@ hyperswitch-card-vault:
     checkPGisUp:
       imageRegistry: docker.io
       image: bitnamilegacy/postgresql:16.1.0-debian-11-r18
+# UCS connector-event ingestion works with either the bundled UCS subchart or a
+# separately deployed UCS publishing to the configured source topic.
+ucsConnectorEvents:
+  # -- Enable UCS connector-event normalization and ClickHouse ingestion
+  # @section -- UCS connector events
+  enabled: false
+  source:
+    # -- Kafka brokers from which raw UCS connector events are consumed
+    # @section -- UCS connector events
+    bootstrapServers:
+      - kafka0:29092
+    # -- Raw UCS connector-event topic
+    # @section -- UCS connector events
+    topic: unified-connector-service-events
+    # -- Vector consumer group override; empty uses <release>-ucs-connector-events-normalizer. Preserve the existing group on upgrades.
+    # @section -- UCS connector events
+    consumerGroup: ""
+  normalized:
+    # -- Kafka brokers to which normalized connector events are published
+    # @section -- UCS connector events
+    bootstrapServers:
+      - kafka0:29092
+    # -- Normalized connector-event topic consumed by ClickHouse
+    # @section -- UCS connector events
+    topic: hyperswitch-prism-outgoing-connector-events
+  clickhouse:
+    # -- ClickHouse consumer group override; empty uses <release>-clickhouse-prism-connector-events. Preserve the existing group on upgrades.
+    # @section -- UCS connector events
+    consumerGroup: ""
+  # @ignored
+  customConfig:
+    acknowledgements:
+      enabled: true
+    api:
+      enabled: true
+      address: 0.0.0.0:8686
+    sources:
+      ucs_connector_events:
+        type: kafka
+        bootstrap_servers: '{{ join "," .Values.source.bootstrapServers }}'
+        group_id: '{{ default (printf "%s-ucs-connector-events-normalizer" .Release.Name) .Values.source.consumerGroup }}'
+        topics:
+          - '{{ .Values.source.topic }}'
+        decoding:
+          codec: json
+    transforms:
+      ucs_connector_call_events:
+        type: filter
+        inputs:
+          - ucs_connector_events
+        condition: '.stage == "ConnectorCall" && (string(.execution_mode) ?? "primary") != "shadow"'
+      ucs_normalize_connector_events:
+        type: remap
+        inputs:
+          - ucs_connector_call_events
+        source: |-
+          flow = string(.flow_type) ?? ""
+          service_name = string(.service_name) ?? ""
+          is_payout = service_name == "PayoutService" || starts_with(flow, "Payout")
+          is_dispute = service_name == "DisputeService" || includes(["AcceptDispute", "SubmitEvidence", "DefendDispute", "Dsync"], flow)
+          is_refund = flow == "Refund" || flow == "Rsync"
+
+          reference_id = string(.reference_id) ?? null
+          resource_id = string(.resource_id) ?? null
+          connector_name = string(.connector) ?? ""
+          request_id = string(.request_id) ?? ""
+          url = string(.url) ?? ""
+          status_code = if exists(.status_code) && !is_null(.status_code) { to_int(.status_code) ?? 0 } else { 0 }
+          created_at = if is_timestamp(.timestamp) {
+            to_unix_timestamp!(.timestamp, unit: "milliseconds")
+          } else {
+            to_int(.timestamp) ?? 0
+          }
+          latency = if exists(.latency_ms) && !is_null(.latency_ms) { to_int(.latency_ms) ?? 0 } else { 0 }
+          method = string(.method) ?? ""
+          execution_mode = string(.execution_mode) ?? "primary"
+
+          request_data = if exists(.request_data) && !is_null(.request_data) {
+            string(.request_data) ?? encode_json(.request_data)
+          } else {
+            ""
+          }
+          response_data = if exists(.response_data) && !is_null(.response_data) {
+            string(.response_data) ?? encode_json(.response_data)
+          } else {
+            null
+          }
+          error_data = if exists(.error) && !is_null(.error) {
+            string(.error) ?? encode_json(.error)
+          } else {
+            null
+          }
+
+          merchant_id = string(.merchant_id) ?? string(.lineage_merchant_id) ?? ""
+          tenant_id = string(.tenant_id) ?? null
+          payment_id = null
+          payout_id = null
+          refund_id = null
+          dispute_id = null
+
+          if is_payout {
+            payout_id = reference_id
+          } else {
+            payment_id = reference_id
+            if is_refund {
+              refund_id = resource_id
+            }
+            if is_dispute {
+              dispute_id = resource_id
+            }
+          }
+
+          . = {}
+          .tenant_id = tenant_id
+          .execution_mode = execution_mode
+          .service_name = service_name
+          .merchant_id = merchant_id
+          .payment_id = payment_id
+          .connector_name = connector_name
+          .destination = "connector"
+          .request_id = request_id
+          .url = url
+          .flow = flow
+          .request = request_data
+          .masked_response = response_data
+          .error = error_data
+          .status_code = status_code
+          .created_at = created_at
+          .latency = latency
+          .method = method
+          .dispute_id = dispute_id
+          .refund_id = refund_id
+          .payout_id = payout_id
+    sinks:
+      ucs_normalized_connector_events_kafka:
+        type: kafka
+        inputs:
+          - ucs_normalize_connector_events
+        bootstrap_servers: '{{ join "," .Values.normalized.bootstrapServers }}'
+        topic: '{{ .Values.normalized.topic }}'
+        encoding:
+          codec: json
+  nameOverride: ucs-connector-events-normalizer
+  role: Stateless-Aggregator
+  replicas: 1
+  # The normalizer connects out to Kafka and needs no inbound Service.
+  service:
+    enabled: false
+  serviceHeadless:
+    enabled: false
+  containerPorts:
+    - name: api
+      containerPort: 8686
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: api
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
 # @ignored
 hyperswitch-ucs:
   enabled: false
@@ -1646,6 +1818,7 @@ hyperswitch-ucs:
     imageRegistry: ghcr.io
     repository: juspay/hyperswitch-prism
     pullPolicy: IfNotPresent
+    # Keep aligned with the published 0.1.12 dependency until chart 0.1.13 is released.
     tag: "v0.7.0"
   imagePullSecrets: []
   nameOverride: ""
@@ -1706,15 +1879,33 @@ hyperswitch-ucs:
       host: "0.0.0.0"
       port: 8080
     proxy:
-      https_url: ""
-      http_url: ""
+      # null removes the key (and the subchart's placeholder default): UCS reads these as
+      # Option<String>, so an empty string would be an invalid proxy URL on every connector call.
+      https_url: null
+      http_url: null
       idle_pool_connection_timeout: 90
-      bypass_proxy_urls: ["localhost", "local"]
+      bypass_urls: ["localhost", "local"]
+    # Enable explicitly alongside ucsConnectorEvents; match the normalizer's source
+    # brokers/topic when overriding defaults. UCS owns its publisher configuration.
+    events:
+      enabled: false
+      brokers: ["kafka0:29092"]
+      connector_events:
+        topic: unified-connector-service-events
+        partition_key_field: request_id
+    # Copy the router's x-lineage-ids header (merchant_id, ...) onto every event,
+    # so connector events can be attributed to a merchant.
+    lineage:
+      enabled: true
+      header_name: "x-lineage-ids"
+      field_prefix: ""
 # Superposition fallback seed.
 #
 # The router needs a Superposition config source at boot. It first tries `superposition.endpoint`
-# and only falls back to this file when that call fails, so the fallback is what keeps the release
-# bootable while Superposition is starting, empty, or not deployed at all.
+# and only falls back to this file when that configuration call fails.
+# App Server v1.131.0 still needs a reachable,
+# provisioned Superposition workspace at startup to fetch experiments; this file cannot
+# replace that API. See the upgrade notes in README.md.
 #
 # Two ways to supply the file, chosen with `source`:
 #
@@ -1744,7 +1935,7 @@ superpositionFallback:
   fetch:
     # -- Registry for the image that performs the download
     imageRegistry: docker.io
-    # -- Image that performs the download; needs `curl` and `sh`
+    # -- Image that performs the download; needs `curl`, `sh`, and `sed`
     image: curlimages/curl:8.11.1
     # -- Base URL of the hyperswitch source repository
     baseUrl: https://raw.githubusercontent.com/juspay/hyperswitch
@@ -2295,7 +2486,7 @@ superpositionDB:
     # -- Superposition ref the schema is fetched from. Keep this in step with the `superposition`
     # dependency in Chart.yaml - the schema and the binary are released together. This mirrors
     # `initDB`, which pulls the hyperswitch migrations at `services.router.version`.
-    version: v0.118.0
+    version: v0.120.1
     # -- Base URL of the superposition source repository
     baseUrl: https://raw.githubusercontent.com/juspay/superposition
     # -- Path of the global schema inside that repository

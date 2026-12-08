@@ -1,6 +1,6 @@
 # hyperswitch-card-vault
 
-![Version: 0.1.10](https://img.shields.io/badge/Version-0.1.10-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.9.0](https://img.shields.io/badge/AppVersion-0.9.0-informational?style=flat-square)
+![Version: 0.1.11](https://img.shields.io/badge/Version-0.1.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.9.0](https://img.shields.io/badge/AppVersion-0.9.0-informational?style=flat-square)
 
 "application"
 A Helm chart for creating Hyperswitch Card Vault
@@ -159,6 +159,13 @@ external:
 | initDB.migration.image | string | `"debian:trixie-slim"` | Base image with bash and apt-get; the migration Job installs diesel_cli 2.x to support non-transactional index migrations |
 | initDB.migration.imageRegistry | string | `"docker.io"` |  |
 | livenessProbe | object | `{"failureThreshold":10,"httpGet":{"path":"/health","port":8080,"scheme":"HTTP"},"initialDelaySeconds":5,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30}` | The liveness probe configuration for the tartarus container |
+| multiAz.enabled | bool | `false` | Prefer to spread this workload's replicas across zones. Enable independently of the PDB. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label identifying a topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it. |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for Card Vault. Enabling either the PDB or multiAz adds release labels and rolls the existing pods. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | postgresql.architecture | string | `"standalone"` |  |
 | postgresql.auth.database | string | `"locker-db"` |  |
 | postgresql.auth.password | string | `"dummyPassword"` |  |

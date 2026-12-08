@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.multiAz | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,7 +29,19 @@ spec:
         {{- end }}
       labels:
         app: hyperswitch-card-vault
+        {{- if or (eq (.Values.podDisruptionBudget | default dict).enabled true) (eq $multiAz.enabled true) }}
+        {{- include "hyperswitch-card-vault.selectorLabels" . | nindent 8 }}
+        {{- end }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      topologySpreadConstraints:
+        - maxSkew: {{ dig "maxSkew" 1 $multiAz }}
+          topologyKey: {{ dig "topologyKey" "topology.kubernetes.io/zone" $multiAz | quote }}
+          whenUnsatisfiable: {{ dig "whenUnsatisfiable" "ScheduleAnyway" $multiAz | quote }}
+          labelSelector:
+            matchLabels:
+              {{- include "hyperswitch-card-vault.podSelectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with (default .Values.global.tolerations .Values.server.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
