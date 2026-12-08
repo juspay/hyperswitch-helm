@@ -106,7 +106,7 @@ multiAz:
     minAvailable: "50%"
     # -- Maximum unavailable pods (mutually exclusive with minAvailable)
     maxUnavailable: ""
-  # -- Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; see `superposition-ha.values.yaml` to also spread its pods.
+  # -- Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; see `superposition-pdb.values.yaml` for an example.
   components: {}
 # -- Extra /etc/hosts entries for the router, consumer and producer pods
 # @section -- Global configuration

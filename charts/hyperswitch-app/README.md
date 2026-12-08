@@ -145,34 +145,11 @@ the router's existing Helm value handling. Component overrides accept integer `0
 
 ### Superposition
 
-The `superposition` component creates only a PDB. Superposition is deployed by
-its upstream subchart, which has no `topologySpreadConstraints` field, so this
-chart cannot add spreading to it. Use soft pod anti-affinity in
-`superposition.affinity` instead. Superposition runs one replica by default,
-and a `minAvailable` budget on one replica blocks node drains, so raise the
-replica count before you enable its budget. The following configuration runs
-two Superposition replicas in different zones where possible and lets a drain
-evict one at a time. The chart ships it as `superposition-ha.values.yaml`; pass
-that file with `-f` after the values that enable Superposition.
+The parent chart can create a PDB for the bundled Superposition Deployment. Apply
+`-f superposition-pdb.values.yaml` after the values that enable Superposition and
+configure its database, or add the following settings to those values.
 
 ```yaml
-superposition:
-  replicaCount: 2
-  affinity:
-    podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          podAffinityTerm:
-            topologyKey: topology.kubernetes.io/zone
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: superposition
-        - weight: 50
-          podAffinityTerm:
-            topologyKey: kubernetes.io/hostname
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: superposition
 multiAz:
   enabled: true
   components:
@@ -180,11 +157,14 @@ multiAz:
       enabled: true
       podDisruptionBudget:
         enabled: true
-        maxUnavailable: 1
+        minAvailable: 1
 ```
 
-If you set `superposition.nameOverride`, use that value in the
-`app.kubernetes.io/name` selectors above.
+With one Ready replica, this budget blocks voluntary eviction, including a node
+drain. With two Ready replicas, it allows one eviction. The example preserves
+the configured replica count, HPA limits, and Superposition placement. The
+shared `multiAz.enabled` switch also enables topology spreading on the main
+router. Superposition placement is configured through `superposition.affinity`.
 
 ## UCS connector-event ingestion
 
@@ -1571,7 +1551,7 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
   </tr><tr>
     <td><div><a href="./values.yaml#L110">multiAz.components</a></div></td>
     <td><div><code>{}</code></div></td>
-    <td>Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; see `superposition-ha.values.yaml` to also spread its pods.</td>
+    <td>Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; see `superposition-pdb.values.yaml` for an example.</td>
   </tr><tr>
     <td><div><a href="./values.yaml#L94">multiAz.enabled</a></div></td>
     <td><div><code>false</code></div></td>

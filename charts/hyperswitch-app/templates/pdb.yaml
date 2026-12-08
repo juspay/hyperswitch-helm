@@ -15,14 +15,14 @@
 {{- $override := $settings.podDisruptionBudget | default dict }}
 {{- if eq (dig "enabled" $.Values.multiAz.podDisruptionBudget.enabled $override) true }}
 {{- $name := "" }}
-{{- if has $component (list "olap" "paymentMethodModular") }}
+{{- $selector := dict }}
+{{- if eq $component "superposition" }}
+{{- $name = include "superposition.fullname" $.Subcharts.superposition }}
+{{- $selector = include "superposition.selectorLabels" $.Subcharts.superposition | fromYaml }}
+{{- else if has $component (list "olap" "paymentMethodModular") }}
 {{- $name = include "hyperswitch.router.name" (dict "root" $ "key" $component) }}
 {{- else }}
 {{- $name = include (printf "hyperswitch-%s.name" $component) $ }}
-{{- end }}
-{{- $selector := dict }}
-{{- if eq $component "superposition" }}
-{{- $selector = include "hyperswitch-superposition.selectorLabels" $ | fromYaml }}
 {{- end }}
 {{- $namespace := $.Release.Namespace }}
 {{- if eq $component "drainer" }}

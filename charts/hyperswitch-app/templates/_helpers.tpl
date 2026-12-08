@@ -444,17 +444,6 @@ Allow the release namespace to be overridden for multi-namespace deployments
 {{- printf "http://%s-superposition.%s.svc.cluster.local:80" .Release.Name .Release.Namespace -}}
 {{- end -}}
 
-{{/* Name for objects this chart creates for the Superposition subchart, following `superposition.url` */}}
-{{- define "hyperswitch-superposition.name" -}}
-{{- printf "%s-superposition" .Release.Name | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{/* Labels the Superposition subchart puts on its pods; must match its `superposition.selectorLabels` */}}
-{{- define "hyperswitch-superposition.selectorLabels" -}}
-app.kubernetes.io/name: {{ default "superposition" .Values.superposition.nameOverride | trunc 63 | trimSuffix "-" }}
-app.kubernetes.io/instance: {{ .Release.Name }}
-{{- end -}}
-
 {{/* Superposition fallback seed, mounted into every workload that runs the router binary. */}}
 
 {{/* Is the seed file fetched by an init container, rather than supplied as a ConfigMap? */}}

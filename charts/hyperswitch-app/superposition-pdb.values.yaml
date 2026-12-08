@@ -1,0 +1,11 @@
+# Apply after the values that enable the bundled Superposition workload and configure its database.
+# The shared multiAz switch also enables zone spreading for the main router.
+multiAz:
+  enabled: true
+  components:
+    superposition:
+      enabled: true
+      podDisruptionBudget:
+        enabled: true
+        # A singleton blocks voluntary eviction. Two Ready replicas allow one eviction.
+        minAvailable: 1
