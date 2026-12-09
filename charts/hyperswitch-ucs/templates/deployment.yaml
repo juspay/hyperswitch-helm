@@ -31,7 +31,7 @@ spec:
       trafficRouting:
         istio:
           virtualService:
-            name: {{ .Release.Name }}-ucs-vs
+            name: {{ include "hyperswitch-ucs.fullname" . }}-vs
             routes:
               - "primary"
           destinationRule:
