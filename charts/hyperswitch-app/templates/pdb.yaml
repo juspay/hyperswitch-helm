@@ -5,7 +5,6 @@
   "drainer" .Values.services.drainer.enabled
   "olap" .Values.olap.enabled
   "paymentMethodModular" .Values.paymentMethodModular.enabled
-  "superposition" .Values.superposition.enabled
 }}
 {{- range $component, $settings := .Values.multiAz.components }}
 {{- if not (hasKey $workloads $component) }}
@@ -15,11 +14,7 @@
 {{- $override := $settings.podDisruptionBudget | default dict }}
 {{- if eq (dig "enabled" $.Values.multiAz.podDisruptionBudget.enabled $override) true }}
 {{- $name := "" }}
-{{- $selector := dict }}
-{{- if eq $component "superposition" }}
-{{- $name = include "superposition.fullname" $.Subcharts.superposition }}
-{{- $selector = include "superposition.selectorLabels" $.Subcharts.superposition | fromYaml }}
-{{- else if has $component (list "olap" "paymentMethodModular") }}
+{{- if has $component (list "olap" "paymentMethodModular") }}
 {{- $name = include "hyperswitch.router.name" (dict "root" $ "key" $component) }}
 {{- else }}
 {{- $name = include (printf "hyperswitch-%s.name" $component) $ }}
@@ -29,7 +24,7 @@
 {{- $namespace = include "drainer.namespace" $ }}
 {{- end }}
 ---
-{{ include "hyperswitch.multiAz.pdb" (dict "root" $ "component" $component "name" $name "namespace" $namespace "override" $override "selector" $selector) }}
+{{ include "hyperswitch.multiAz.pdb" (dict "root" $ "component" $component "name" $name "namespace" $namespace "override" $override) }}
 {{- end }}
 {{- end }}
 {{- end }}

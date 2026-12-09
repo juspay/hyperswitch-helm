@@ -40,10 +40,6 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- if .selector }}
-      {{- toYaml .selector | nindent 6 }}
-      {{- else }}
       app: {{ .name }}
       app.kubernetes.io/instance: {{ .root.Release.Name }}
-      {{- end }}
 {{- end -}}

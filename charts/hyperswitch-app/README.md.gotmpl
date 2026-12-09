@@ -110,9 +110,8 @@ That's it! Hyperswitch should be up and running on your AWS account  :tada: :tad
 default the scheduler prefers to balance replicas across nodes labeled
 `topology.kubernetes.io/zone`, with `maxSkew: 1` and `whenUnsatisfiable: ScheduleAnyway`.
 Select additional workloads under `multiAz.components` using the keys `consumer`,
-`producer`, `drainer`, `olap`, `paymentMethodModular` and `superposition`. Each
-enabled workload except `superposition` spreads its own replicas using the same
-scheduling settings.
+`producer`, `drainer`, `olap` and `paymentMethodModular`. Each enabled workload
+spreads its own replicas using the same scheduling settings.
 
 `multiAz.podDisruptionBudget.enabled` controls whether selected workloads get a
 PodDisruptionBudget (PDB). Both global switches default to false. Each budget
@@ -144,26 +143,23 @@ the router's existing Helm value handling. Component overrides accept integer `0
 
 ### Superposition
 
-The parent chart can create a PDB for the bundled Superposition Deployment. Apply
+The bundled Superposition subchart creates its own PDB, so it is configured
+under `superposition.podDisruptionBudget` rather than `multiAz`. Apply
 `-f superposition-pdb.values.yaml` after the values that enable Superposition and
 configure its database, or add the following settings to those values.
 
 ```yaml
-multiAz:
-  enabled: true
-  components:
-    superposition:
-      enabled: true
-      podDisruptionBudget:
-        enabled: true
-        minAvailable: 1
+superposition:
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
 ```
 
 With one Ready replica, this budget blocks voluntary eviction, including a node
-drain. With two Ready replicas, it allows one eviction. The example preserves
-the configured replica count, HPA limits, and Superposition placement. The
-shared `multiAz.enabled` switch also enables topology spreading on the main
-router. Superposition placement is configured through `superposition.affinity`.
+drain. With two Ready replicas, it allows one eviction. Set either `minAvailable`
+or `maxUnavailable`, not both; with neither set, the subchart uses
+`minAvailable: "50%"`. The example changes only the budget: replica count, HPA
+limits and placement (`superposition.affinity`) keep their configured values.
 
 ## UCS connector-event ingestion
 

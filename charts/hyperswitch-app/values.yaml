@@ -106,7 +106,7 @@ multiAz:
     minAvailable: "50%"
     # -- Maximum unavailable pods (mutually exclusive with minAvailable)
     maxUnavailable: ""
-  # -- Opt in consumer, producer, drainer, olap, paymentMethodModular or superposition with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit. For superposition this creates only the PDB; see `superposition-pdb.values.yaml` for an example.
+  # -- Opt in consumer, producer, drainer, olap or paymentMethodModular with `enabled: true`. Each can override `podDisruptionBudget.enabled` and one availability limit.
   components: {}
 # -- Extra /etc/hosts entries for the router, consumer and producer pods
 # @section -- Global configuration
@@ -2570,6 +2570,15 @@ superposition:
     minReplicas: 1
     maxReplicas: 3
     targetCPUUtilizationPercentage: 80
+  # PodDisruptionBudget rendered by the Superposition subchart. `superposition-pdb.values.yaml`
+  # turns it on with `minAvailable: 1`, which blocks voluntary eviction of a single replica.
+  podDisruptionBudget:
+    # -- Create a PodDisruptionBudget for the Superposition pods.
+    enabled: false
+    # -- Minimum available pods (count or percentage). The subchart uses "50%" when both limits are unset.
+    minAvailable: null
+    # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+    maxUnavailable: null
   ingress:
     enabled: false
     className: ""
