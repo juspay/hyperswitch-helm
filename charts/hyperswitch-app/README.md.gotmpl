@@ -168,9 +168,15 @@ releases, so UCS can be upgraded, scaled and rolled back independently. The
 optional bundled UCS dependency is intended for quick starts. Both installation
 methods use the same maintained `hyperswitch-ucs` chart.
 
-For Suite v1.25, deploy Prism v0.8.0 using the standalone `hyperswitch-ucs` chart
-0.1.13. The optional bundled dependency remains at the already published 0.1.12
-(Prism v0.7.0); bump its dependency and image together after 0.1.13 is published.
+This app bundles `hyperswitch-ucs` 0.1.14 and uses its default Prism image
+v0.8.0. For an enabled bundled UCS, set
+`hyperswitch-ucs.podDisruptionBudget.enabled=true` to create its native budget.
+When upgrading from app chart 1.3.9, `--reuse-values` can carry
+forward the old chart's v0.7.0 tag even if you never set it explicitly.
+To move to the bundled image with that flag, also pass
+`--set-string hyperswitch-ucs.image.tag=v0.8.0`. If you supply your own
+values files, check them for an existing image tag override. The bundled Card
+Vault chart is 0.1.11 and retains its 0.9.0 application version.
 
 UCS connector-event ingestion is disabled by default. Enabling it creates a
 dedicated Vector Deployment through the upstream Vector subchart, with its own

@@ -14,11 +14,11 @@ dependencies:
     version: 15.5.38
     condition: postgresql.enabled
   - name: hyperswitch-card-vault
-    version: 0.1.10
+    version: 0.1.11
     repository: "https://juspay.github.io/hyperswitch-helm"
     condition: hyperswitch-card-vault.enabled
   - name: hyperswitch-ucs
-    version: 0.1.12
+    version: 0.1.14
     repository: "https://juspay.github.io/hyperswitch-helm"
     condition: hyperswitch-ucs.enabled
   - name: kafka
