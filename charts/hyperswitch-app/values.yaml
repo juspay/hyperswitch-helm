@@ -3,7 +3,7 @@ services:
     enabled: true
     # -- Router version
     # @section -- Services
-    version: "2026.12.10.0"
+    version: "69315e005b"
     # -- Router image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
