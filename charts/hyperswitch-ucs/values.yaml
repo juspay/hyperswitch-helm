@@ -38,7 +38,7 @@ image:
   pullPolicy: IfNotPresent
   # -- Image tag to use
   # @section -- Connector Service
-  tag: "2026.12.10.0"
+  tag: "2026.12.04.0-hotfix1"
 # -- Image pull secrets for private registries
 # @section -- Connector Service
 imagePullSecrets: []
