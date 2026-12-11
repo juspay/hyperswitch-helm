@@ -2486,7 +2486,7 @@ superpositionDB:
     # -- Superposition ref the schema is fetched from. Keep this in step with the `superposition`
     # dependency in Chart.yaml - the schema and the binary are released together. This mirrors
     # `initDB`, which pulls the hyperswitch migrations at `services.router.version`.
-    version: v0.120.1
+    version: v0.122.0
     # -- Base URL of the superposition source repository
     baseUrl: https://raw.githubusercontent.com/juspay/superposition
     # -- Path of the global schema inside that repository
