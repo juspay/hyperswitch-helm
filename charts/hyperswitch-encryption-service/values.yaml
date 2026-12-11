@@ -153,7 +153,13 @@ initDB:
     maxAttempt: 30
   migration:
     imageRegistry: docker.io
-    image: christophwurst/diesel-cli:latest
+    # -- Base image for the migration Job. It needs `bash`, `apt-get` and network access: the Job
+    # installs diesel_cli into it, the same way the hyperswitch-app chart does. The previous
+    # default (christophwurst/diesel-cli) is amd64-only and pins diesel 1.4.1.
+    image: debian:trixie-slim
+    # -- Installer used to place diesel_cli in the migration Job. Pin a release tag instead of
+    # `latest` if you need the CLI version to be reproducible.
+    dieselInstaller: https://github.com/diesel-rs/diesel/releases/latest/download/diesel_cli-installer.sh
 
 # This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
 serviceAccount:
