@@ -2486,7 +2486,9 @@ superpositionDB:
     # -- Superposition ref the schema is fetched from. Keep this in step with the `superposition`
     # dependency in Chart.yaml - the schema and the binary are released together. This mirrors
     # `initDB`, which pulls the hyperswitch migrations at `services.router.version`.
-    version: v0.120.1
+    # When upgrading with `--reuse-values`, set `superpositionDB.migration.version` explicitly
+    # to the new bundled tag so the schema job uses the matching release.
+    version: v0.122.0
     # -- Base URL of the superposition source repository
     baseUrl: https://raw.githubusercontent.com/juspay/superposition
     # -- Path of the global schema inside that repository
@@ -2507,6 +2509,35 @@ superposition:
   # To do the same in a standalone release of this chart, see the `superpositionDB` block above.
   enabled: false
   replicaCount: 1
+
+  # To use the examples below, enable Superposition and choose each feature independently.
+  # With replicaCount: 2, maxUnavailable: 1 allows one voluntary eviction. If autoscaling, set minReplicas: 2.
+  # At one replica, use minAvailable: 1 to protect the last pod. Set only one budget limit.
+  # Superposition 0.122.0 uses the same Snowflake generator IDs on each replica. Concurrent config
+  # writes across replicas can produce duplicate version IDs.
+  podDisruptionBudget:
+    enabled: false
+    # maxUnavailable: 1
+  multiAz:
+    # Prefer spreading replicas across nodes labeled topology.kubernetes.io/zone.
+    enabled: false
+  externalSecretsOperator:
+    # Requires External Secrets Operator (external-secrets.io/v1) and an existing store.
+    enabled: false
+    # Replace the example names and remote key. Keep DB_PASSWORD aligned with the schema job's credentials.
+    # secretStore:
+    #   name: platform-secrets
+    #   kind: ClusterSecretStore
+    # externalSecrets:
+    #   secrets:
+    #     - name: payments-superposition-db
+    #       refreshInterval: 1h0m0s
+    #       data:
+    #         - secretKey: DB_PASSWORD
+    #           remoteRef:
+    #             key: payments/superposition
+    #             property: password
+
   image:
     registry: ghcr.io/juspay
     repository: superposition
