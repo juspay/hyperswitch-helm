@@ -21,7 +21,7 @@ This section outlines cloud-provider agnostic deployment steps for easy installa
   when enabling the corresponding password-based signup flow.
 - Set `server.configs.multitenancy.tenants.<tenant>.mtls_base_url` and Control Center's
   `config.default.endpoints.mtls_api_url` when using a separate mTLS webhook ingress.
-- The Superposition dependency and schema reference are v0.122.0. Existing workspaces should
+- The Superposition dependency and schema reference are v0.120.1. Existing workspaces should
   synchronize policies from the App Server v1.131.0 seed. The removed revenue-recovery
   `monitoring_threshold_in_seconds` setting is no longer included in the chart defaults.
 - Provision and seed the Superposition organization/workspace, then set
@@ -140,77 +140,6 @@ a pod count or percentage. The default `minAvailable: "50%"` blocks eviction
 of a healthy singleton and allows one eviction from two healthy replicas.
 For a zero count in the shared budget, use the quoted value `"0"` to preserve
 the router's existing Helm value handling. Component overrides accept integer `0`.
-
-### Bundled Superposition
-
-Superposition 0.122.0 provides its own disruption budget, zone spreading and
-external secret integration. All three default to disabled and can be enabled
-independently under `superposition` in your app release values.
-
-When upgrading from app chart 1.3.10 with the schema hook and `--reuse-values`,
-pass `--set-string superpositionDB.migration.version=v0.122.0` to select the
-schema tag that matches the new image. Helm otherwise retains the previous
-schema tag.
-
-For a release named `payments`, merge this example into your existing app
-release values alongside the Superposition database settings. Replace the store
-name and remote key with those used by your installation. External Secrets
-Operator must serve `external-secrets.io/v1` and the referenced store must exist.
-
-```yaml
-superposition:
-  enabled: true
-  replicaCount: 2
-  podDisruptionBudget:
-    enabled: true
-    maxUnavailable: 1
-  multiAz:
-    enabled: true
-  externalSecretsOperator:
-    enabled: true
-    secretStore:
-      name: platform-secrets
-      kind: ClusterSecretStore
-    externalSecrets:
-      secrets:
-        - name: payments-superposition-db
-          refreshInterval: 1h0m0s
-          data:
-            - secretKey: DB_PASSWORD
-              remoteRef:
-                key: payments/superposition
-                property: password
-```
-
-With two ready replicas, this budget allows one voluntary eviction. At a
-desired replica count of one, it allows eviction of that last pod. If the HPA
-is enabled, set `superposition.autoscaling.minReplicas` to at least two for
-this example, or use `minAvailable: 1` in place of `maxUnavailable` to protect
-a singleton. Zone spreading defaults to `ScheduleAnyway` with `maxSkew: 1`
-across nodes labeled `topology.kubernetes.io/zone`.
-
-Superposition 0.122.0 initializes the same Snowflake generator identifiers on
-each replica. Concurrent writes that create configuration versions on different
-replicas can therefore generate the same ID. [Upstream generator](https://github.com/juspay/superposition/blob/v0.122.0/crates/superposition/src/app_state.rs#L54)
-
-The Deployment loads the ESO target Secret after the chart-managed Secret, so
-its `DB_PASSWORD` takes precedence. If the app's schema hook is enabled, keep
-its PostgreSQL credentials aligned with that password. Restart the Deployment
-to pick up rotated environment values. The example spells the one-hour refresh
-interval as `1h0m0s` to match ESO's stored value and avoid a Helm 4
-server-side apply conflict on subsequent upgrades.
-
-To verify the values before upgrading, run these commands from the repository
-root using your complete release values file.
-
-```sh
-helm dependency update charts/hyperswitch-app
-helm template payments charts/hyperswitch-app -n payments -f your-values.yaml
-```
-
-For `hyperswitch-stack`, first publish app chart 1.3.11 and update the stack's
-`hyperswitch-app` dependency to that version. Nest the same settings under
-`hyperswitch-app.superposition` in the stack release values.
 
 ## UCS connector-event ingestion
 
