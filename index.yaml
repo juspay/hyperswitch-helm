@@ -3,6 +3,60 @@ entries:
   hyperswitch-app:
   - apiVersion: v2
     appVersion: v1.131.0
+    created: "2026-12-12T09:22:57.536721755Z"
+    dependencies:
+    - condition: redis.enabled
+      name: redis
+      repository: https://charts.bitnami.com/bitnami
+      version: 18.6.1
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.5.38
+    - condition: hyperswitch-card-vault.enabled
+      name: hyperswitch-card-vault
+      repository: https://juspay.github.io/hyperswitch-helm
+      version: 0.1.11
+    - condition: hyperswitch-ucs.enabled
+      name: hyperswitch-ucs
+      repository: https://juspay.github.io/hyperswitch-helm
+      version: 0.1.14
+    - condition: kafka.enabled
+      name: kafka
+      repository: https://charts.bitnami.com/bitnami
+      version: 31.0.0
+    - condition: clickhouse.enabled
+      name: clickhouse
+      repository: https://charts.bitnami.com/bitnami
+      version: 6.3.3
+    - condition: mailhog.enabled
+      name: mailhog
+      repository: https://codecentric.github.io/helm-charts
+      version: 4.0.0
+    - condition: vector.enabled
+      name: vector
+      repository: https://helm.vector.dev
+      version: 0.37.0
+    - alias: ucsConnectorEvents
+      condition: ucsConnectorEvents.enabled
+      name: vector
+      repository: https://helm.vector.dev
+      version: 0.37.0
+    - condition: superposition.enabled
+      name: superposition
+      repository: oci://ghcr.io/juspay/helm-charts
+      version: 0.122.0
+    description: Hyperswitch is a community-led, open payments switch designed to
+      empower digital businesses by providing fast, reliable, and affordable access
+      to the best payments infrastructure.
+    digest: e76726e573f60512c820078ead3e218701a9d12f624a57b9222c4536c6630d4b
+    name: hyperswitch-app
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-app-1.3.11/hyperswitch-app-1.3.11.tgz
+    version: 1.3.11
+  - apiVersion: v2
+    appVersion: v1.131.0
     created: "2026-12-03T10:23:00.243634603Z"
     dependencies:
     - condition: redis.enabled
@@ -3043,6 +3097,20 @@ entries:
   hyperswitch-ucs:
   - apiVersion: v2
     appVersion: v0.8.0
+    created: "2026-12-12T09:22:57.756936922Z"
+    description: A Helm chart for Hyperswitch UCS Service
+    digest: e4ce7dc999a40b15523590473eb0da77ccc7beaf6047d85d18f1e0d17e665b1a
+    keywords:
+    - ucs
+    - service
+    - grpc
+    name: hyperswitch-ucs
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-ucs-0.1.16/hyperswitch-ucs-0.1.16.tgz
+    version: 0.1.16
+  - apiVersion: v2
+    appVersion: v0.8.0
     created: "2026-12-03T10:23:01.560826018Z"
     description: A Helm chart for Hyperswitch UCS Service
     digest: 37a4e8f3f48e62f5fe35ecbcf38a3835e50b1a26ccf0bd406f28df7810b4a501
@@ -3430,4 +3498,4 @@ entries:
     urls:
     - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-web-0.2.8/hyperswitch-web-0.2.8.tgz
     version: 0.2.8
-generated: "2026-12-03T10:23:01.917635613Z"
+generated: "2026-12-12T09:22:57.75719325Z"
