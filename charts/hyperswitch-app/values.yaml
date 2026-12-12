@@ -1640,6 +1640,7 @@ autoscaling:
   enabled: true
   minReplicas: 3
   maxReplicas: 5
+  # -- The primary router HPA uses a fixed 70% CPU target for upgrade compatibility. Additional routers use their own autoscaling.targetCPUUtilizationPercentage settings.
   targetCPUUtilizationPercentage: 80
 hyperswitch-card-vault:
   enabled: true
@@ -1647,8 +1648,7 @@ hyperswitch-card-vault:
     checkPGisUp:
       imageRegistry: docker.io
       image: bitnamilegacy/postgresql:16.1.0-debian-11-r18
-# UCS connector-event ingestion works with either the bundled UCS subchart or a
-# separately deployed UCS publishing to the configured source topic.
+# UCS connector-event ingestion works with either the bundled UCS subchart or a separately deployed UCS publishing to the configured source topic.
 ucsConnectorEvents:
   # -- Enable UCS connector-event normalization and ClickHouse ingestion
   # @section -- UCS connector events
