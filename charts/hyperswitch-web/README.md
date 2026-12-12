@@ -1,6 +1,6 @@
 # hyperswitch-web
 
-![Version: 0.2.20](https://img.shields.io/badge/Version-0.2.20-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.136.0](https://img.shields.io/badge/AppVersion-0.136.0-informational?style=flat-square)
+![Version: 0.2.21](https://img.shields.io/badge/Version-0.2.21-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.136.0](https://img.shields.io/badge/AppVersion-0.136.0-informational?style=flat-square)
 
 Helm chart for Hyperswitch SDK static Server. This chart allow end user to deploy standalone
 [SDK](https://github.com/juspay/hyperswitch-web) with different way:
@@ -54,7 +54,7 @@ assets
 | podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for the Web SDK. |
 | podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
 | podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
-| podLabels | object | `{}` | pod labels |
+| podLabels | object | `{}` | Extra pod labels. Chart-defined labels take precedence on collisions. |
 | podSecurityContext | object | `{}` | pod security context |
 | replicaCount | int | `1` | deployment/statefulset replicas |
 | sdkDemo.annotations | object | `{}` |  |

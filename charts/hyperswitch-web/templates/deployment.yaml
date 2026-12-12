@@ -19,10 +19,8 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        {{- include "sdk.labels" . | nindent 8 }}
-	{{- with .Values.podLabels }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
+        {{- $chartLabels := include "sdk.labels" . | fromYaml }}
+        {{- mergeOverwrite (dict) (.Values.podLabels | default dict) $chartLabels | toYaml | nindent 8 }}
     spec:
       {{- if eq $multiAz.enabled true }}
       {{- include "sdk.topologySpreadConstraints" (dict "root" . "selector" "sdk.selectorLabels") | nindent 6 }}
