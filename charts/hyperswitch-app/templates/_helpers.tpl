@@ -571,8 +571,12 @@ superposition.endpoint: "superposition.url"
   {{- $config := .config -}}
   {{- $context := .context -}}
 
+  {{- $analytics := get $config "analytics" | default dict -}}
+  {{/* SQLx does not need ClickHouse credentials. Keep them for external and hybrid backends. */}}
+  {{- if and (eq $configPath "analytics.clickhouse.primary_password") (eq (get $analytics "source" | toString) "sqlx") -}}
+    {{- print "true" -}}
   {{/* Skip proxy.http_url and proxy.https_url when proxy.enabled is false */}}
-  {{- if or (eq $configPath "proxy.http_url") (eq $configPath "proxy.https_url") -}}
+  {{- else if or (eq $configPath "proxy.http_url") (eq $configPath "proxy.https_url") -}}
     {{- $proxyConfig := get $config "proxy" -}}
     {{- if $proxyConfig -}}
       {{- $enabled := get $proxyConfig "enabled" -}}
