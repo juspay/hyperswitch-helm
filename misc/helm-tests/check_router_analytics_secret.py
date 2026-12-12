@@ -2,6 +2,7 @@
 
 Run after building chart dependencies, or use --parent-only to exercise the
 router templates in a disposable copy without resolving child charts.
+The default mode also checks whether the bundled chart provides the Secret.
 """
 import argparse
 from pathlib import Path
@@ -27,9 +28,14 @@ def render(helm, chart, flags):
 
 
 def observe(documents):
-    routers, probes = {}, set()
+    routers, probes, secrets = {}, set(), set()
     for doc in documents:
-        if not doc or doc["kind"] not in {"Deployment", "Rollout", "Job"}:
+        if not doc:
+            continue
+        if doc["kind"] == "Secret":
+            name = doc["metadata"]["name"]
+            secrets.update((name, key) for field in ("data", "stringData") for key in doc.get(field, {}))
+        if doc["kind"] not in {"Deployment", "Rollout", "Job"}:
             continue
         pod = doc["spec"]["template"]["spec"]
         name, kind = doc["metadata"]["name"], doc["kind"]
@@ -44,10 +50,10 @@ def observe(documents):
             if role in routers or len(refs) > 1:
                 raise AssertionError(f"duplicate router or password reference: {role}, {name}")
             routers[role] = (kind, (refs[0]["name"], refs[0]["key"]) if refs else None)
-    return routers, probes
+    return routers, probes, secrets
 
 
-def verify(helm, chart):
+def verify(helm, chart, *, check_subcharts=True):
     cases = [
         ("default SQLx", False, None, None, False, {MAIN: None}),
         ("SQLx with bundled datastore", True, "sqlx", None, False, {MAIN: None}),
@@ -73,12 +79,17 @@ def verify(helm, chart):
         if EXTERNAL in expected.values():
             prefix = "server.configs.analytics.clickhouse.primary_password._secretRef"
             flags.update({prefix + ".name": EXTERNAL[0], prefix + ".key": EXTERNAL[1]})
-        routers, probes = observe(render(helm, chart, flags))
+        routers, probes, secrets = observe(render(helm, chart, flags))
         expected_routers = {role: ("Rollout" if rollout else "Deployment", ref)
                             for role, ref in expected.items()}
         expected_probes = {("Job", "hypers-v1-clickhouse-init")} if bundled else set()
-        passed = routers == expected_routers and probes == expected_probes
-        print(f"{'PASS' if passed else 'FAIL'} {label}: {routers}; readiness={bool(probes)}")
+        bundled_key_present = BUNDLED in secrets
+        secret_ok = not check_subcharts or (bundled_key_present == bundled and EXTERNAL not in secrets)
+        passed = routers == expected_routers and probes == expected_probes and secret_ok
+        print(f"{'PASS' if passed else 'FAIL'} {label}: {routers}; readiness={bool(probes)}"
+              + (f"; bundled key={bundled_key_present}" if check_subcharts else ""))
+        if not secret_ok:
+            failures.append(f"{label}: expected bundled key={bundled} and no external fixture Secret")
         if not passed:
             failures.append(f"{label}: expected {expected_routers}; readiness={bool(expected_probes)}")
     if failures:
@@ -103,7 +114,7 @@ def main():
         data = yaml.safe_load(metadata.read_text())
         data.pop("dependencies", None)
         metadata.write_text(yaml.safe_dump(data))
-        verify(args.helm, chart)
+        verify(args.helm, chart, check_subcharts=False)
 
 
 if __name__ == "__main__":
