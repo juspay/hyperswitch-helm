@@ -28,6 +28,6 @@ dependencies:
   version: 0.37.0
 - name: superposition
   repository: oci://ghcr.io/juspay/helm-charts
-  version: 0.120.1
-digest: sha256:2bcaf136f46063d1d76ac138d232c9c9107cd9e78c29afc9318e097a383d24b9
-generated: "2026-12-09T11:53:33.179051319Z"
+  version: 0.122.0
+digest: sha256:e7996acb7b47a66f815ba6f028d7f81bfb3b34209dc7739c6559ead55698b372
+generated: "2026-12-14T05:35:53.08304756Z"
