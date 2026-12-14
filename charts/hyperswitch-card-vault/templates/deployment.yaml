@@ -1,3 +1,4 @@
+{{- $multiAz := .Values.multiAz | default dict -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,7 +29,19 @@ spec:
         {{- end }}
       labels:
         app: hyperswitch-card-vault
+        {{- if or (eq (.Values.podDisruptionBudget | default dict).enabled true) (eq $multiAz.enabled true) }}
+        {{- include "hyperswitch-card-vault.selectorLabels" . | nindent 8 }}
+        {{- end }}
     spec:
+      {{- if eq $multiAz.enabled true }}
+      topologySpreadConstraints:
+        - maxSkew: {{ dig "maxSkew" 1 $multiAz }}
+          topologyKey: {{ dig "topologyKey" "topology.kubernetes.io/zone" $multiAz | quote }}
+          whenUnsatisfiable: {{ dig "whenUnsatisfiable" "ScheduleAnyway" $multiAz | quote }}
+          labelSelector:
+            matchLabels:
+              {{- include "hyperswitch-card-vault.podSelectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with (default .Values.global.tolerations .Values.server.tolerations) }}
       tolerations:
         {{- toYaml . | nindent 8 }}
@@ -150,6 +163,8 @@ spec:
                   key: LOCKER__TENANT_SECRETS__PUBLIC__PUBLIC_KEY
             - name: LOCKER__TENANT_SECRETS__PUBLIC__SCHEMA
               value: {{ .Values.tenant_secrets.public.schema | quote }}
+            - name: LOCKER__TENANT_SECRETS__PUBLIC__REDIS_KEY_PREFIX
+              value: {{ .Values.tenant_secrets.public.redis_key_prefix | quote }}
             {{- if eq .Values.backend "aws_kms" }}
             - name: LOCKER__SECRETS_MANAGEMENT__SECRETS_MANAGER
               value: "aws_kms"
@@ -182,6 +197,16 @@ spec:
               value: {{ .Values.server.external_key_manager.mode | quote }}
             - name: LOCKER__EXTERNAL_KEY_MANAGER__URL
               value: {{ .Values.server.external_key_manager.url | quote }}
+            {{- if eq (.Values.server.metrics.mode | default "") "prometheus" }}
+            - name: LOCKER__METRICS__MODE
+              value: {{ .Values.server.metrics.mode | quote }}
+            - name: LOCKER__METRICS__HOST
+              value: {{ .Values.server.metrics.host | default "0.0.0.0" | quote }}
+            - name: LOCKER__METRICS__PORT
+              value: {{ .Values.server.metrics.port | default 9101 | quote }}
+            - name: LOCKER__METRICS__BACKGROUND_METRICS_COLLECTION_INTERVAL_SECS
+              value: {{ .Values.server.metrics.background_metrics_collection_interval_secs | default 15 | quote }}
+            {{- end }}
             {{- if .Values.secrets.external_key_manager.caCert }}
             - name: LOCKER__EXTERNAL_KEY_MANAGER__CA_CERT
               valueFrom:
@@ -226,36 +251,28 @@ spec:
                   - /bin/bash
                   - -c
                   - sleep 5 && pkill -15 locker
+          {{- with .Values.livenessProbe }}
           livenessProbe:
-            failureThreshold: 3
-            httpGet:
-              path: /health
-              port: 8080
-              scheme: HTTP
-            initialDelaySeconds: 5
-            periodSeconds: 30
-            successThreshold: 1
-            timeoutSeconds: 1
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           name: tartarus
           ports:
             - containerPort: 8080
               name: http
               protocol: TCP
+            {{- if eq (.Values.server.metrics.mode | default "") "prometheus" }}
+            - containerPort: {{ .Values.server.metrics.port | default 9101 }}
+              name: metrics
+              protocol: TCP
+            {{- end }}
+          {{- with .Values.readinessProbe }}
           readinessProbe:
-            failureThreshold: 3
-            httpGet:
-              path: /health
-              port: 8080
-              scheme: HTTP
-            initialDelaySeconds: 5
-            periodSeconds: 50
-            successThreshold: 1
-            timeoutSeconds: 1
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.resources }}
           resources:
-            requests:
-              cpu: 100m
-              memory: 200Mi
-
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           securityContext:
             privileged: false
           terminationMessagePath: /dev/termination-log

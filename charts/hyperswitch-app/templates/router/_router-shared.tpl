@@ -292,15 +292,8 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if and (not $key) $root.Values.multiAz.enabled }}
-      topologySpreadConstraints:
-        - maxSkew: {{ $root.Values.multiAz.maxSkew }}
-          topologyKey: {{ $root.Values.multiAz.topologyKey }}
-          whenUnsatisfiable: {{ $root.Values.multiAz.whenUnsatisfiable }}
-          labelSelector:
-            matchLabels:
-              app: {{ $name }}
-              app.kubernetes.io/instance: {{ $root.Release.Name }}
+      {{- with include "hyperswitch.multiAz.topologySpreadConstraints" (dict "root" $root "component" ($key | default "router") "name" $name) }}
+      {{- . | nindent 6 }}
       {{- end }}
       {{- with ($svc.nodeSelector | default (default $global.nodeSelector $server.nodeSelector)) }}
       nodeSelector:
@@ -313,6 +306,7 @@ spec:
         {{- end }}
         {{- if $root.Values.initDB.enable }}
         {{- include "postgresql.initContainer.check.ready" $root | nindent 8 }}
+        {{- include "postgresql.initContainer.check.callbackPolicy" $root | nindent 8 }}
         {{- end }}
         {{- if $root.Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
         {{- include "redis.initContainer.check.ready" $root | nindent 8 }}

@@ -35,6 +35,9 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      {{- with include "hyperswitch.multiAz.topologySpreadConstraints" (dict "root" . "component" "drainer" "name" (include "hyperswitch-drainer.name" .)) }}
+      {{- . | nindent 6 }}
+      {{- end }}
       {{- with .Values.global.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -89,7 +92,7 @@ spec:
               {{- toYaml $value | nindent 14 }}
             {{- end }}
             {{- end }}
-            {{- include "hyperswitch.configToEnvRefs" (dict "config" .Values.drainer.configs "prefix" "DRAINER" "context" .) | nindent 12 }}
+            {{- include "hyperswitch.configToEnvRefs" (dict "config" (include "drainer.config" . | fromYaml) "prefix" "DRAINER" "context" .) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: drainer-cm-{{ .Release.Name }}

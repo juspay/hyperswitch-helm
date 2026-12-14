@@ -12,6 +12,24 @@ global:
 # This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
 replicaCount: 1
 
+multiAz:
+  # -- Prefer to spread this workload's replicas across zones. Enable independently of the PDB.
+  enabled: false
+  # -- Node label identifying a topology domain.
+  topologyKey: topology.kubernetes.io/zone
+  # -- Maximum difference in matching pod counts between eligible topology domains.
+  maxSkew: 1
+  # -- Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it.
+  whenUnsatisfiable: ScheduleAnyway
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget for the key manager.
+  enabled: false
+  # -- Minimum available pods (count or percentage). Defaults to 50% when both limits are unset.
+  minAvailable: null
+  # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+  maxUnavailable: null
+
 # Deployment strategy
 strategy:
   type: RollingUpdate

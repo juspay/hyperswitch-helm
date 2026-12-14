@@ -36,12 +36,13 @@ jobs:
       changed: ${{ steps.list-changed.outputs.changed }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up chart-testing
-        uses: helm/chart-testing-action@v2.1.0
+        uses: helm/chart-testing-action@5f16c27cf7a4fa9c776ff73734df3909b2b65127 # v2.1.0
 
       - name: Detect changed charts
         id: list-changed
@@ -56,7 +57,7 @@ jobs:
     if: needs.detect-changes.outputs.changed == 'true'
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -65,7 +66,7 @@ jobs:
           docker run --rm \
           -v $(pwd):/helm-docs \
           -w /helm-docs \
-          jnorwood/helm-docs:latest \
+          jnorwood/helm-docs:v1.14.2 \
           --document-dependency-values=true \
           --chart-search-root=charts
 
@@ -82,12 +83,13 @@ jobs:
     if: needs.detect-changes.outputs.changed == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up chart-testing
-        uses: helm/chart-testing-action@v2.1.0
+        uses: helm/chart-testing-action@5f16c27cf7a4fa9c776ff73734df3909b2b65127 # v2.1.0
 
       - name: Install yq
         run: |
@@ -97,7 +99,7 @@ jobs:
       - name: Check chart version increment
         run: |
           # Get the target branch from the PR
-          target_branch="${{ github.event.pull_request.base.ref }}"
+          target_branch="$GITHUB_BASE_REF"
           echo "Target branch: $target_branch"
 
           changed_charts=$(ct list-changed --config "${CT_CONFIGFILE}")

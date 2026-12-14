@@ -508,6 +508,12 @@ Allow the release namespace to be overridden for multi-namespace deployments
       set -eu
       curl -sfL --retry 5 --retry-delay 3 --retry-connrefused \
         -o "{{ .Values.superpositionFallback.mountPath }}" "$SEED_URL"
+      # v1.131.0 assigns position 21 to both flow_name and merchant_connector_id.
+      # Match the upstream correction without importing unrelated changes from main.
+      if [ "$SEED_URL" = "https://raw.githubusercontent.com/juspay/hyperswitch/v1.131.0/config/superposition_seed.toml" ]; then
+        sed -i 's/^flow_name = { position = 21,/flow_name = { position = 22,/' \
+          "{{ .Values.superpositionFallback.mountPath }}"
+      fi
       echo "fetched superposition seed from $SEED_URL"
   env:
     - name: SEED_URL
@@ -725,4 +731,13 @@ superposition.endpoint: "superposition.url"
 {{- $metric = mergeOverwrite $metric (dict "provider" (dict "prometheus" (dict "address" .prometheusAddress "timeout" .prometheusTimeout))) -}}
 {{- end -}}
 {{- toYaml $metric -}}
+{{- end -}}
+{{/* The drainer needs the same tenant schemas and Redis prefixes as the router.
+An explicit drainer.configs.multitenancy replaces this inherited configuration. */}}
+{{- define "drainer.config" -}}
+{{- $config := deepCopy .Values.drainer.configs -}}
+{{- if not (hasKey $config "multitenancy") -}}
+{{- $_ := set $config "multitenancy" (deepCopy .Values.server.configs.multitenancy) -}}
+{{- end -}}
+{{- toYaml $config -}}
 {{- end -}}

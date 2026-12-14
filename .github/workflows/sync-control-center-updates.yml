@@ -6,42 +6,37 @@ on:
       - sync-control-center-updates
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   sync-control-center:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate GitHub App Token
-        id: app-token
-        uses: actions/create-github-app-token@v1
-        with:
-          app-id: ${{ secrets.HYPERSWITCH_BOT_APP_ID }}
-          private-key: ${{ secrets.HYPERSWITCH_BOT_APP_PRIVATE_KEY }}
-
       - name: Checkout target branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: deployments
-          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Configure Git
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
+          git config --local credential.https://github.com.helper '!gh auth git-credential'
 
       - name: Generate and validate tag
         id: generate_tag
+        env:
+          SOURCE_TAG: ${{ github.event.client_payload.version_tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # Check if version_tag is provided in client_payload
-          if [ -z "${{ github.event.client_payload.version_tag }}" ]; then
+          if [ -z "$SOURCE_TAG" ]; then
             echo "❌ version_tag not provided in repository_dispatch client_payload"
             exit 1
           fi
 
-          SOURCE_TAG="${{ github.event.client_payload.version_tag }}"
           echo "Using version_tag from client_payload: $SOURCE_TAG"
 
           # Generate the new tag with cc- prefix
@@ -50,7 +45,9 @@ jobs:
 
           # Check if tag already exists on remote
           echo "Checking if tag '$NEW_TAG' already exists..."
-          if git ls-remote --tags origin | grep -q "refs/tags/$NEW_TAG$"; then
+          git check-ref-format "refs/tags/$NEW_TAG"
+          remote_tag=$(git ls-remote --refs --tags origin "refs/tags/$NEW_TAG")
+          if [[ -n "$remote_tag" ]]; then
             echo "❌ Tag '$NEW_TAG' already exists on remote"
             exit 1
           fi
@@ -61,6 +58,8 @@ jobs:
 
       - name: Merge latest changes from main
         id: merge_step
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch origin main
           git merge origin/main -X theirs --no-edit
@@ -74,8 +73,9 @@ jobs:
 
       - name: Update image tag and chart version
         id: update_versions
+        env:
+          TAG: ${{ steps.generate_tag.outputs.target_tag }}
         run: |
-          TAG="${{ steps.generate_tag.outputs.target_tag }}"
           VALUES_FILE="charts/hyperswitch-control-center/values.yaml"
           CHART_FILE="charts/hyperswitch-control-center/Chart.yaml"
 
@@ -87,7 +87,7 @@ jobs:
 
           # Update image tag in values.yaml
           echo "Updating image tag to $TAG"
-          yq eval ".image.tag = \"$TAG\"" -i $VALUES_FILE
+          yq eval '.image.tag = strenv(TAG)' -i "$VALUES_FILE"
 
           # Update chart version to valid SemVer format with control center version as prerelease
           # Read chart version from main branch as prefix
@@ -96,7 +96,8 @@ jobs:
           TAG_HYPHENATED=$(echo "$TAG" | tr '.' '-')
           CHART_VERSION="$MAIN_CHART_VERSION-cc-$TAG_HYPHENATED"
           echo "Converting control center version $TAG to chart version $CHART_VERSION (using main branch version $MAIN_CHART_VERSION as prefix)"
-          yq eval ".version = \"$CHART_VERSION\"" -i $CHART_FILE
+          export CHART_VERSION
+          yq eval '.version = strenv(CHART_VERSION)' -i "$CHART_FILE"
 
           echo "chart_version=$CHART_VERSION" >> $GITHUB_OUTPUT
 
@@ -105,9 +106,11 @@ jobs:
 
       - name: Check for changes
         id: check_changes
+        env:
+          HAS_MERGE_UPDATES: ${{ steps.merge_step.outputs.has_merge_updates }}
         run: |
           # Check for both tracked file changes and untracked files
-          if git diff --quiet && [ -z "$(git status --porcelain)" ] && [ "${{ steps.merge_step.outputs.has_merge_updates }}" != "true" ]; then
+          if git diff --quiet && [ -z "$(git status --porcelain)" ] && [ "$HAS_MERGE_UPDATES" != "true" ]; then
             echo "No changes detected"
             echo "changes=false" >> $GITHUB_OUTPUT
           else
@@ -120,11 +123,11 @@ jobs:
 
       - name: Commit and push changes
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          TAG: ${{ steps.generate_tag.outputs.target_tag }}
+          CHART_VERSION: ${{ steps.update_versions.outputs.chart_version }}
+          GIT_TAG: ${{ steps.generate_tag.outputs.tag }}
         run: |
-          TAG="${{ steps.generate_tag.outputs.target_tag }}"
-          CHART_VERSION="${{ steps.update_versions.outputs.chart_version }}"
-          GIT_TAG="${{ steps.generate_tag.outputs.tag }}"
-
           # Check if there are uncommitted changes to commit
           if [ -n "$(git status --porcelain)" ]; then
             echo "Committing file changes..."
@@ -149,19 +152,31 @@ jobs:
             echo "No file changes to commit (changes may have come from merge)"
           fi
 
+      - name: Generate GitHub App Token
+        if: steps.check_changes.outputs.changes == 'true'
+        id: app-token
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        with:
+          permission-contents: write
+          app-id: ${{ secrets.HYPERSWITCH_BOT_APP_ID }}
+          private-key: ${{ secrets.HYPERSWITCH_BOT_APP_PRIVATE_KEY }}
+
       - name: Create and push tag
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          TAG: ${{ steps.generate_tag.outputs.tag }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          git tag "${{ steps.generate_tag.outputs.tag }}"
-          git push origin HEAD "${{ steps.generate_tag.outputs.tag }}"
+          git tag "$TAG"
+          git push origin HEAD "$TAG"
 
       - name: Summary
         if: steps.check_changes.outputs.changes == 'true'
+        env:
+          TAG: ${{ steps.generate_tag.outputs.target_tag }}
+          CHART_VERSION: ${{ steps.update_versions.outputs.chart_version }}
+          GIT_TAG: ${{ steps.generate_tag.outputs.tag }}
         run: |
-          TAG="${{ steps.generate_tag.outputs.target_tag }}"
-          CHART_VERSION="${{ steps.update_versions.outputs.chart_version }}"
-          GIT_TAG="${{ steps.generate_tag.outputs.tag }}"
-
           echo "Control center sync completed successfully!"
           echo "Target branch: control-center/daily-releases"
           echo "Source tag: $TAG"
@@ -174,5 +189,7 @@ jobs:
 
       - name: No changes summary
         if: steps.check_changes.outputs.changes == 'false'
+        env:
+          TAG: ${{ steps.generate_tag.outputs.target_tag }}
         run: |
-          echo "No changes detected - control center is already up to date with tag ${{ steps.generate_tag.outputs.target_tag }}"
+          echo "No changes detected - control center is already up to date with tag $TAG"

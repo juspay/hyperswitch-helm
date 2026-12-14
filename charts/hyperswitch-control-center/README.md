@@ -1,6 +1,6 @@
 # hyperswitch-control-center
 
-![Version: 1.1.3](https://img.shields.io/badge/Version-1.1.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.38.9](https://img.shields.io/badge/AppVersion-v1.38.9-informational?style=flat-square)
+![Version: 1.1.7](https://img.shields.io/badge/Version-1.1.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.40.0](https://img.shields.io/badge/AppVersion-v1.40.0-informational?style=flat-square)
 
 A dashboard for Hyperswitch Service
 
@@ -127,6 +127,7 @@ After deployment, verify the Control Center is working:
 | affinity | object | `{}` |  |
 | config.default.connector_clone.paymentProcessors | list | `[]` |  |
 | config.default.connector_list_for_live.billingProcessors | list | `[]` |  |
+| config.default.connector_list_for_live.frmProcessors | list | `[]` |  |
 | config.default.connector_list_for_live.paymentProcessors | list | `[]` |  |
 | config.default.connector_list_for_live.payoutProcessors | list | `[]` |  |
 | config.default.connector_list_for_live.pmAuthProcessors | list | `[]` |  |
@@ -139,10 +140,12 @@ After deployment, verify the Control Center is working:
 | config.default.endpoints.dss_certificate_eu_url | string | `""` |  |
 | config.default.endpoints.dss_certificate_us_url | string | `"https://app.hyperswitch.io/certificates/PCI_DSS_v4-0_AOC_Juspay_2024.pdf"` |  |
 | config.default.endpoints.dynamo_simulation_template_url | string | `""` |  |
+| config.default.endpoints.euler_url | string | `""` |  |
 | config.default.endpoints.favicon_url | string | `""` |  |
 | config.default.endpoints.hypersense_url | string | `""` |  |
 | config.default.endpoints.logo_url | string | `""` |  |
 | config.default.endpoints.mixpanel_token | string | `"dd4da7f62941557e716fbc0a19f9cc7e"` |  |
+| config.default.endpoints.mtls_api_url | string | `""` |  |
 | config.default.endpoints.olap_url | string | `""` |  |
 | config.default.endpoints.recon_iframe_url | string | `""` |  |
 | config.default.features.authentication_analytics | string | `"false"` |  |
@@ -153,14 +156,20 @@ After deployment, verify the Control Center is working:
 | config.default.features.cug_user | bool | `false` |  |
 | config.default.features.custom_webhook_headers | string | `"false"` |  |
 | config.default.features.dev_advanced_payments_view | bool | `false` |  |
+| config.default.features.dev_alerts | bool | `false` |  |
 | config.default.features.dev_alt_payment_methods | bool | `false` |  |
+| config.default.features.dev_analytics_explorer | bool | `false` |  |
 | config.default.features.dev_blocklist | bool | `false` |  |
 | config.default.features.dev_click_to_pay | string | `"true"` |  |
 | config.default.features.dev_debit_routing | bool | `false` |  |
+| config.default.features.dev_embed_decision_engine | bool | `false` |  |
 | config.default.features.dev_hypersense_v2_product | bool | `false` |  |
 | config.default.features.dev_intelligent_routing_v2 | bool | `false` |  |
 | config.default.features.dev_modularity_v2 | bool | `false` |  |
+| config.default.features.dev_payout_blocklist | bool | `false` |  |
+| config.default.features.dev_recon_engine_api_keys | bool | `false` |  |
 | config.default.features.dev_recon_v2_product | bool | `false` |  |
+| config.default.features.dev_recovery_external_trigger | bool | `false` |  |
 | config.default.features.dev_recovery_v2_product | bool | `false` |  |
 | config.default.features.dev_superposition | bool | `false` |  |
 | config.default.features.dev_vault_v2_product | bool | `false` |  |
@@ -171,6 +180,7 @@ After deployment, verify the Control Center is working:
 | config.default.features.email | string | `"true"` |  |
 | config.default.features.feedback | string | `"false"` |  |
 | config.default.features.force_cookies | bool | `false` |  |
+| config.default.features.forgot_password_disabled | bool | `false` |  |
 | config.default.features.frm | string | `"true"` |  |
 | config.default.features.generate_report | string | `"true"` |  |
 | config.default.features.global_search | string | `"true"` |  |
@@ -193,6 +203,8 @@ After deployment, verify the Control Center is working:
 | config.default.features.recon | string | `"true"` |  |
 | config.default.features.recon_v2 | bool | `false` |  |
 | config.default.features.sample_data | string | `"true"` |  |
+| config.default.features.signin_magic_link_fallback | bool | `false` |  |
+| config.default.features.signup_disabled | bool | `true` |  |
 | config.default.features.surcharge | string | `"true"` |  |
 | config.default.features.system_metrics | string | `"false"` |  |
 | config.default.features.tax_processor | string | `"true"` |  |
@@ -209,6 +221,7 @@ After deployment, verify the Control Center is working:
 | config.default.merchant_config.denylist.new_analytics.merchant_ids | list | `[]` |  |
 | config.default.merchant_config.denylist.new_analytics.org_ids | list | `[]` |  |
 | config.default.merchant_config.denylist.new_analytics.profile_ids | list | `[]` |  |
+| config.default.superposition_configs.display_configs | list | `[]` |  |
 | config.default.superposition_configs.organization_id | string | `""` |  |
 | config.default.superposition_configs.workspace | string | `""` |  |
 | config.default.theme.primary_color | string | `"#006DF9"` |  |
@@ -225,14 +238,14 @@ After deployment, verify the Control Center is working:
 | dependencies.sdk.fullUrlOverride | string | `""` |  |
 | dependencies.sdk.host | string | `"http://localhost:9050"` |  |
 | dependencies.sdk.subversion | string | `"v1"` |  |
-| dependencies.sdk.version | string | `"0.126.0"` |  |
+| dependencies.sdk.version | string | `"0.136.0"` |  |
 | extraEnvVars | list | `[]` |  |
 | fullnameOverride | string | `""` |  |
 | global.imageRegistry | string | `""` |  |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
 | image.registry | string | `"docker.juspay.io"` |  |
 | image.repository | string | `"juspaydotin/hyperswitch-control-center"` |  |
-| image.tag | string | `"v1.38.9"` |  |
+| image.tag | string | `"v1.40.0"` |  |
 | imagePullSecrets | list | `[]` |  |
 | ingress.annotations | object | `{}` |  |
 | ingress.className | string | `""` |  |
@@ -255,9 +268,16 @@ After deployment, verify the Control Center is working:
 | livenessProbe.periodSeconds | int | `10` |  |
 | livenessProbe.successThreshold | int | `1` |  |
 | livenessProbe.timeoutSeconds | int | `5` |  |
+| multiAz.enabled | bool | `false` | Prefer to spread this workload's replicas across zones. Enable independently of the PDB. |
+| multiAz.maxSkew | int | `1` | Maximum difference in matching pod counts between eligible topology domains. |
+| multiAz.topologyKey | string | `"topology.kubernetes.io/zone"` | Node label identifying a topology domain. |
+| multiAz.whenUnsatisfiable | string | `"ScheduleAnyway"` | Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it. |
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
+| podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for Control Center. |
+| podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
+| podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
 | podLabels | object | `{}` |  |
 | podSecurityContext | object | `{}` |  |
 | progressDeadlineSeconds | int | `600` |  |

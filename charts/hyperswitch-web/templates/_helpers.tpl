@@ -91,3 +91,34 @@ Ngnix deployment sdk path
 {{- define "hyperswitch-sdk.subversion" -}}
 {{- printf "%s" .Values.autoBuild.nginxConfig.extraPath -}}
 {{- end -}}
+
+{{- define "sdk.pdbLimits" -}}
+{{- $pdb := . -}}
+{{- if and (ne $pdb.minAvailable nil) (ne $pdb.maxUnavailable nil) }}
+{{- fail "podDisruptionBudget: set only one of minAvailable and maxUnavailable" }}
+{{- end }}
+{{- if ne $pdb.maxUnavailable nil }}
+maxUnavailable: {{ $pdb.maxUnavailable | toJson }}
+{{- else if ne $pdb.minAvailable nil }}
+minAvailable: {{ $pdb.minAvailable | toJson }}
+{{- else }}
+minAvailable: "50%"
+{{- end }}
+{{- end -}}
+
+{{- define "sdk.demoPodSelectorLabels" -}}
+app: {{ .Values.sdkDemo.labels.app }}
+version: v0o35o4
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "sdk.topologySpreadConstraints" -}}
+{{- $multiAz := .root.Values.multiAz | default dict -}}
+topologySpreadConstraints:
+  - maxSkew: {{ dig "maxSkew" 1 $multiAz }}
+    topologyKey: {{ dig "topologyKey" "topology.kubernetes.io/zone" $multiAz | quote }}
+    whenUnsatisfiable: {{ dig "whenUnsatisfiable" "ScheduleAnyway" $multiAz | quote }}
+    labelSelector:
+      matchLabels:
+        {{- include .selector .root | nindent 8 }}
+{{- end -}}

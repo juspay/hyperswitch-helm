@@ -18,6 +18,24 @@ backend: local
 # -- Number of replicas, ignored when autoscaling.enabled is true
 replicaCount: 1
 
+multiAz:
+  # -- Prefer to spread this workload's replicas across zones. Enable independently of the PDB.
+  enabled: false
+  # -- Node label identifying a topology domain.
+  topologyKey: topology.kubernetes.io/zone
+  # -- Maximum difference in matching pod counts between eligible topology domains.
+  maxSkew: 1
+  # -- Use ScheduleAnyway to prefer even placement, or DoNotSchedule to require it.
+  whenUnsatisfiable: ScheduleAnyway
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget for Card Vault. Enabling either the PDB or multiAz adds release labels and rolls the existing pods.
+  enabled: false
+  # -- Minimum available pods (count or percentage). Defaults to 50% when both limits are unset.
+  minAvailable: null
+  # -- Maximum unavailable pods (count or percentage). Set only one of the two limits.
+  maxUnavailable: null
+
 autoscaling:
   # -- Enable a HorizontalPodAutoscaler for hyperswitch-card-vault
   enabled: false
@@ -35,10 +53,10 @@ server:
   #   eks.amazonaws.com/role-arn: "arn:aws:iam::ACCOUNT_ID:role/ROLE_NAME"
   host: "0.0.0.0"
   port: "8080"
-  version: v0.7.0
+  version: v0.9.0
   # Image registry and name for hyperswitch-card-vault.
   imageRegistry: docker.juspay.io
-  image: juspaydotin/hyperswitch-card-vault:v0.7.0
+  image: juspaydotin/hyperswitch-card-vault:v0.9.0
 
   # values to be used in pod template.
   pod:
@@ -80,6 +98,63 @@ server:
   database:
     # -- Locker database connection pool size
     pool_size: 5
+
+  metrics:
+    host: 0.0.0.0
+    # Set to "prometheus" to expose the metrics port on the pod/Service.
+    # serviceMonitor.enabled has no effect with any other mode - see
+    # templates/servicemonitor.yaml.
+    mode: ""
+    port: 9101
+    background_metrics_collection_interval_secs: 15
+
+# -- The liveness probe configuration for the tartarus container
+livenessProbe:
+  failureThreshold: 10
+  httpGet:
+    path: /health
+    port: 8080
+    scheme: HTTP
+  initialDelaySeconds: 5
+  periodSeconds: 30
+  successThreshold: 1
+  # /health does no I/O, so a short timeout can only be tripped by
+  # worker-thread queueing under real load, not an actual hang - keep this
+  # generous to avoid false-positive restarts under load.
+  timeoutSeconds: 30
+
+# -- The readiness probe configuration for the tartarus container
+readinessProbe:
+  failureThreshold: 10
+  httpGet:
+    path: /health
+    port: 8080
+    scheme: HTTP
+  initialDelaySeconds: 5
+  periodSeconds: 50
+  successThreshold: 1
+  timeoutSeconds: 30
+
+# -- Resource requests/limits for the tartarus container
+resources:
+  requests:
+    cpu: 100m
+    memory: 200Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+serviceMonitor:
+  # -- Create a ServiceMonitor (only takes effect when server.metrics.mode is "prometheus")
+  enabled: false
+  namespace: ""
+  labels: {}
+  portName: metrics
+  path: /metrics
+  scheme: http
+  interval: ""
+  scrapeTimeout: ""
+  metricRelabelings: []
 
 # Secrets configuration
 secrets:
@@ -178,6 +253,8 @@ tenant_secrets:
       PQIDAQAB
       -----END PUBLIC KEY-----
     schema: public
+    # -- Unique Redis namespace for this tenant, required by the v0.9.0 release binary even when KV storage is disabled
+    redis_key_prefix: public
 
 # Values for database (postgresql).
 postgresql:
@@ -218,7 +295,10 @@ initDB:
     maxAttempt: 30
   migration:
     imageRegistry: docker.io
-    image: christophwurst/diesel-cli:latest
+    # -- Base image with bash and apt-get; the migration Job installs diesel_cli 2.x to support non-transactional index migrations
+    image: debian:trixie-slim
+    # -- Installer for diesel_cli; pin a release URL for reproducible migration tooling
+    dieselInstaller: https://github.com/diesel-rs/diesel/releases/latest/download/diesel_cli-installer.sh
 
 # Unlocks the vault's custodian keys via an init container in every
 # hyperswitch-card-vault pod - see templates/deployment.yaml. Reads key1/key2 from the
