@@ -10,7 +10,9 @@ metadata:
 spec:
   {{- if .Values.istio.virtualService.hosts }}
   hosts:
-  {{- toYaml .Values.istio.virtualService.hosts | nindent 2 }}
+  {{- range .Values.istio.virtualService.hosts }}
+  - {{ tpl . $ | quote }}
+  {{- end }}
   {{- end }}
   {{- if .Values.istio.virtualService.gateways }}
   gateways:
