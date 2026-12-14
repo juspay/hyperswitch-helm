@@ -43,6 +43,6 @@ dependencies:
     repository: https://helm.vector.dev
     condition: ucsConnectorEvents.enabled
   - name: superposition
-    version: 0.120.1
+    version: 0.122.0
     repository: "oci://ghcr.io/juspay/helm-charts"
     condition: superposition.enabled
