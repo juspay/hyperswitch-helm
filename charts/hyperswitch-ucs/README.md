@@ -1,6 +1,6 @@
 # hyperswitch-ucs
 
-![Version: 0.1.17](https://img.shields.io/badge/Version-0.1.17-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
+![Version: 0.1.17-ucs-2026-12-11-1](https://img.shields.io/badge/Version-0.1.17--ucs--2026--12--11--1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.8.0](https://img.shields.io/badge/AppVersion-v0.8.0-informational?style=flat-square)
 
 A Helm chart for Hyperswitch UCS Service
 
@@ -63,11 +63,11 @@ The following table lists the configurable parameters of the hyperswitch-ucs cha
 | autoscaling.minReplicas | int | `1` | Minimum number of replicas |
 | autoscaling.targetCPUUtilizationPercentage | int | `80` | Target CPU utilization percentage |
 | fullnameOverride | string | `""` | Override the full name of the chart |
-| image | object | `{"imageRegistry":"ghcr.io","pullPolicy":"IfNotPresent","repository":"juspay/hyperswitch-prism","tag":"v0.8.0"}` | Container image configuration |
+| image | object | `{"imageRegistry":"ghcr.io","pullPolicy":"IfNotPresent","repository":"juspay/hyperswitch-prism","tag":"2026.12.11.1"}` | Container image configuration |
 | image.imageRegistry | string | `"ghcr.io"` | Docker image registry |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.repository | string | `"juspay/hyperswitch-prism"` | Docker image repository |
-| image.tag | string | `"v0.8.0"` | Image tag to use |
+| image.tag | string | `"2026.12.11.1"` | Image tag to use |
 | imagePullSecrets | list | `[]` | Image pull secrets for private registries |
 | ingress | object | `{"annotations":{},"className":"","enabled":false,"hosts":[{"host":"hyperswitch-ucs.local","paths":[{"path":"/","pathType":"ImplementationSpecific"}]}],"tls":[]}` | Ingress configuration |
 | ingress.annotations | object | `{}` | Additional annotations for the Ingress resource |
@@ -205,6 +205,7 @@ The following table lists the configurable parameters of the hyperswitch-ucs cha
 | podDisruptionBudget.enabled | bool | `false` | Create a PodDisruptionBudget for the UCS Deployment or Rollout. |
 | podDisruptionBudget.maxUnavailable | string | `nil` | Maximum unavailable pods (count or percentage). Set only one of the two limits. |
 | podDisruptionBudget.minAvailable | string | `nil` | Minimum available pods (count or percentage). Defaults to 50% when both limits are unset. |
+| services.ucs.version | string | `"2025.12.05.0"` |  |
 | strategy | object | `{}` |  |
 
 ### Example Configuration
