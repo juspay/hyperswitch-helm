@@ -1,0 +1,57 @@
+{{/* Generic Gateway API routes. Rollouts optionally adds weighted backends. */}}
+{{- range $key := list "" "olap" "paymentMethodModular" }}
+{{- $svc := default dict (index $.Values $key) }}
+{{- $enabled := $.Values.services.router.enabled }}
+{{- $route := deepCopy $.Values.httpRoute }}
+{{- $ar := deepCopy $.Values.argoRollouts }}
+{{- if $key }}
+{{- $enabled = $svc.enabled }}
+{{- $route = mergeOverwrite $route (deepCopy (default dict $svc.httpRoute)) }}
+{{- if $svc.argoRollouts }}
+{{- $ar = mergeOverwrite $ar (deepCopy $svc.argoRollouts) }}
+{{- end }}
+{{- end }}
+{{- if and $enabled $route.enabled }}
+{{- if empty $route.parentRefs }}
+{{- fail "httpRoute.parentRefs must be set when creating an HTTPRoute" }}
+{{- end }}
+{{- if empty $route.rules }}
+{{- fail "httpRoute.rules must contain at least one rule" }}
+{{- end }}
+{{- $name := include "hyperswitch.router.name" (dict "root" $ "key" $key) }}
+{{- $canary := and $ar.enabled (dig "gatewayAPI" "enabled" false $ar.canary.trafficRouting) }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ default (printf "%s-httproute" $name) $route.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "hyperswitch.labels" $ | nindent 4 }}
+  {{- with $route.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- toYaml $route.parentRefs | nindent 4 }}
+  {{- with $route.hostnames }}
+  hostnames:
+    {{- range . }}
+    - {{ tpl . $ | quote }}
+    {{- end }}
+  {{- end }}
+  rules:
+    {{- range $route.rules }}
+    {{- $rule := deepCopy . }}
+    {{- if not (hasKey $rule "backendRefs") }}
+    {{- $backends := list (dict "name" $name "port" 80 "weight" 100) }}
+    {{- if $canary }}
+    {{- $backends = append $backends (dict "name" (printf "%s-canary" $name) "port" 80 "weight" 0) }}
+    {{- end }}
+    {{- $_ := set $rule "backendRefs" $backends }}
+    {{- end }}
+    - {{ toYaml $rule | nindent 6 | trim }}
+    {{- end }}
+{{- end }}
+{{- end }}
