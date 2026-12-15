@@ -238,12 +238,16 @@ spec:
       {{- fail "Gateway API and Istio rollout traffic routing cannot both be enabled; disable argoRollouts.canary.trafficRouting.istio.enabled when using gatewayAPI" }}
       {{- end }}
       {{- if $gateway.enabled }}
+      {{- $route := $root.Values.httpRoute }}
+      {{- if $key }}
+      {{- $route = mergeOverwrite (deepCopy $root.Values.httpRoute) (deepCopy (default dict $svc.httpRoute)) }}
+      {{- end }}
       stableService: {{ $name }}
       canaryService: {{ $name }}-canary
       trafficRouting:
         plugins:
           argoproj-labs/gatewayAPI:
-            httpRoute: {{ default (printf "%s-httproute" $name) $gateway.httpRoute.name | quote }}
+            httpRoute: {{ default (printf "%s-httproute" $name) $route.name | quote }}
             namespace: {{ $root.Release.Namespace }}
       {{- end }}
       # Istio traffic routing configuration

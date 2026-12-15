@@ -7,13 +7,35 @@
 
 This section outlines cloud-provider agnostic deployment steps for easy installation of the Hyperswitch stack on your K8s cluster
 
-## Gateway API canary routing
+## Gateway API HTTPRoute
 
-To use HTTPRoute instead of Istio for Argo Rollouts, install the Gateway API CRDs,
-a compatible Gateway controller and the
-[Argo Rollouts Gateway API plugin](https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io/en/latest/installation/)
-with permission to read Services and read/update/patch HTTPRoutes. Provision the
-Gateway separately, then configure:
+HTTPRoute is configured independently of Argo Rollouts, alongside the Istio
+VirtualService and DestinationRule templates in `templates/istio/`. Install Gateway
+API CRDs and a compatible controller, provision a Gateway, then enable:
+
+```yaml
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: public-gateway
+      namespace: gateway-system
+  hostnames:
+    - payments.example.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+```
+
+The default route name is `<router-name>-httproute`. Configure `name`, `annotations`
+and arbitrary HTTPRoute `rules` as needed. Rules without `backendRefs` target the
+router Service on port 80. Explicit `backendRefs` are rendered unchanged.
+
+### Optional Argo Rollouts extension
+
+Install the [Argo Rollouts Gateway API plugin](https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io/en/latest/installation/)
+with permission to read Services and read/update/patch HTTPRoutes, then add:
 
 ```yaml
 argoRollouts:
@@ -24,32 +46,25 @@ argoRollouts:
         enabled: false
       gatewayAPI:
         enabled: true
-        httpRoute:
-          parentRefs:
-            - name: public-gateway
-              namespace: gateway-system
-          hostnames:
-            - payments.example.com
 ```
 
-The chart creates an HTTPRoute named `<router-name>-httproute` and a
-`<router-name>-canary` Service. The existing router Service is the stable Service;
-Argo Rollouts manages the revision selectors of both Services. The route initially
-sends 100% of traffic to stable and 0% to canary on port 80. Existing ingress or
-other consumers of the original Service therefore reach the stable revision.
+This makes the original router Service the stable Service and creates a
+`<router-name>-canary` Service. Rules without explicit `backendRefs` receive both
+Services with initial weights of 100/0. Argo Rollouts manages their revision
+selectors and traffic weights. Explicit backends in a rollout-managed rule must
+reference both Services on port 80. Existing ingress or other consumers of the
+original Service reach the stable revision.
 
-Set `gatewayAPI.httpRoute.name` to customize the route name. Set `create: false`
-to reference an existing HTTPRoute in the release namespace; it must reference
-both generated Service names on port 80. `matches` and `filters` customize the
-single weighted rule in a chart-created route. Configure GitOps reconciliation
-to ignore controller-managed HTTPRoute backend weights and Service revision
-selectors so it does not undo rollout changes.
+For an external route, leave `httpRoute.enabled: false` and set `httpRoute.name`
+to its name in the release namespace. Configure GitOps reconciliation to ignore
+controller-managed backend weights and Service revision selectors.
 
-OLAP and payment-method routers inherit these settings and can override them
-under `olap.argoRollouts` and `paymentMethodModular.argoRollouts`. Give each router
-a distinct route name (or leave the name empty for automatic names), and configure
-hosts/path matches for its traffic. Gateway API and Istio rollout traffic routing
-are mutually exclusive. Gateway API routing is disabled by default.
+OLAP and payment-method routers inherit `httpRoute` and rollout settings. Override
+them under `olap.httpRoute` / `paymentMethodModular.httpRoute` and their respective
+`argoRollouts` blocks. Give each router distinct hosts/path matches and route names
+(or leave the name empty for automatic names). Gateway API and Istio rollout
+traffic routing are mutually exclusive. Both generic HTTPRoute creation and the
+Gateway API rollout extension are disabled by default.
 
 ## Installation
 

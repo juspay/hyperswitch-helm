@@ -1417,6 +1417,27 @@ initDB:
     # -- Installer used to place diesel_cli in the migration Job. Pin a release tag instead of
     # `latest` if you need the CLI version to be reproducible.
     dieselInstaller: https://github.com/diesel-rs/diesel/releases/latest/download/diesel_cli-installer.sh
+# -- Gateway API HTTPRoute configuration, independent of Argo Rollouts
+# @section -- Gateway API
+httpRoute:
+  # -- Create an HTTPRoute (requires Gateway API CRDs and a Gateway controller)
+  enabled: false
+  # -- Route name (defaults to <router-name>-httproute); also used by Rollouts
+  name: ""
+  # -- HTTPRoute annotations
+  annotations: {}
+  # -- References to existing Gateways
+  parentRefs: []
+  # -- Optional hostnames (supports Helm templating)
+  hostnames: []
+  # -- HTTPRoute rules; omitted backendRefs target this router on port 80.
+  # With Gateway API Rollouts enabled, omitted backendRefs use stable/canary weights.
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+
 # -- Istio configuration
 # @section -- Istio
 istio:
@@ -1605,7 +1626,7 @@ argoRollouts:
                       / clamp_min(sum(rate(REQUEST_TIME_count{pod=~".*-{{args.stable-hash}}-.*"}[5m])), 0.001)) or vector(0)
                 )
                 and on() (sum(rate(REQUEST_TIME_count{pod=~".*-{{args.canary-hash}}-.*"}[5m])) > 0.5)
-    # Traffic routing via Istio (requires istio.enabled: true)
+    # Optional traffic routing providers
     trafficRouting:
       # Gateway API requires the Argo Rollouts argoproj-labs/gatewayAPI plugin,
       # Gateway API CRDs and a Gateway controller installed separately.
@@ -1613,22 +1634,6 @@ argoRollouts:
       gatewayAPI:
         # -- Enable HTTPRoute traffic routing for canary deployments
         enabled: false
-        httpRoute:
-          # -- Create the HTTPRoute; false references an externally managed route
-          create: true
-          # -- HTTPRoute name (defaults to <router-name>-httproute in the release namespace)
-          name: ""
-          # -- Gateway parent references; required when creating the route
-          parentRefs: []
-          # -- Optional HTTPRoute hostnames
-          hostnames: []
-          # -- HTTPRoute matches for the stable/canary rule
-          matches:
-            - path:
-                type: PathPrefix
-                value: /
-          # -- Optional HTTPRoute filters for the stable/canary rule
-          filters: []
       # -- Enable Istio traffic management for canary deployments
       istio:
         enabled: true
