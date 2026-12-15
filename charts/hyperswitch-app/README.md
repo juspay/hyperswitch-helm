@@ -2,11 +2,55 @@
 
 Hyperswitch is a community-led, open payments switch designed to empower digital businesses by providing fast, reliable, and affordable access to the best payments infrastructure.
 
-![Version: 1.3.12](https://img.shields.io/badge/Version-1.3.12-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.131.0](https://img.shields.io/badge/AppVersion-v1.131.0-informational?style=flat-square)
+![Version: 1.3.13](https://img.shields.io/badge/Version-1.3.13-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.131.0](https://img.shields.io/badge/AppVersion-v1.131.0-informational?style=flat-square)
 
 # Deploy on Kubernetes using Helm
 
 This section outlines cloud-provider agnostic deployment steps for easy installation of the Hyperswitch stack on your K8s cluster
+
+## Gateway API canary routing
+
+To use HTTPRoute instead of Istio for Argo Rollouts, install the Gateway API CRDs,
+a compatible Gateway controller and the
+[Argo Rollouts Gateway API plugin](https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io/en/latest/installation/)
+with permission to read Services and read/update/patch HTTPRoutes. Provision the
+Gateway separately, then configure:
+
+```yaml
+argoRollouts:
+  enabled: true
+  canary:
+    trafficRouting:
+      istio:
+        enabled: false
+      gatewayAPI:
+        enabled: true
+        httpRoute:
+          parentRefs:
+            - name: public-gateway
+              namespace: gateway-system
+          hostnames:
+            - payments.example.com
+```
+
+The chart creates an HTTPRoute named `<router-name>-httproute` and a
+`<router-name>-canary` Service. The existing router Service is the stable Service;
+Argo Rollouts manages the revision selectors of both Services. The route initially
+sends 100% of traffic to stable and 0% to canary on port 80. Existing ingress or
+other consumers of the original Service therefore reach the stable revision.
+
+Set `gatewayAPI.httpRoute.name` to customize the route name. Set `create: false`
+to reference an existing HTTPRoute in the release namespace; it must reference
+both generated Service names on port 80. `matches` and `filters` customize the
+single weighted rule in a chart-created route. Configure GitOps reconciliation
+to ignore controller-managed HTTPRoute backend weights and Service revision
+selectors so it does not undo rollout changes.
+
+OLAP and payment-method routers inherit these settings and can override them
+under `olap.argoRollouts` and `paymentMethodModular.argoRollouts`. Give each router
+a distinct route name (or leave the name empty for automatic names), and configure
+hosts/path matches for its traffic. Gateway API and Istio rollout traffic routing
+are mutually exclusive. Gateway API routing is disabled by default.
 
 ## Installation
 
@@ -376,19 +420,19 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 	<th >Description</th>
 </thead>
 <tbody><tr>
-    <td><div><a href="./values.yaml#L2626">baseRelease</a></div></td>
+    <td><div><a href="./values.yaml#L2648">baseRelease</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Name of the Helm release that owns this environment's shared infrastructure. Set it when this release is a *second* release of the chart running a single service (OLAP or payment method modular) against the datastores of a main release. The host and secret-name values are templated, so an overlay can refer to `{{ .Values.baseRelease }}-postgresql`, `{{ .Values.baseRelease }}-redis-master`, `{{ .Values.baseRelease }}-hyperswitch-router-role` and have them follow the base release. Ignored when left empty.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2740">olap.argoRollouts</a></div></td>
+    <td><div><a href="./values.yaml#L2762">olap.argoRollouts</a></div></td>
     <td><div><code>{}</code></div></td>
     <td>Argo Rollouts settings for this service, merged over the release-level `argoRollouts` block. Lists (canary steps, analysis metrics) replace rather than extend the inherited value. Omit to inherit the release's rollout behaviour as-is.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2697">olap.autoscaling.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2719">olap.autoscaling.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable a HorizontalPodAutoscaler for this service</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2672">olap.configs</a></div></td>
+    <td><div><a href="./values.yaml#L2694">olap.configs</a></div></td>
     <td><div><code>{
   "master_database": {
     "pool_size": "5"
@@ -396,47 +440,47 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Config overrides merged over `server.configs`, rendered as inline env</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2668">olap.database.masterHost</a></div></td>
+    <td><div><a href="./values.yaml#L2690">olap.database.masterHost</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Explicit host overrides. Templated, e.g. `{{ .Release.Name }}-postgresql`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2665">olap.database.useReplicaForMaster</a></div></td>
+    <td><div><a href="./values.yaml#L2687">olap.database.useReplicaForMaster</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Point the master (write) database handle at the read replica. A write attempted against this service then fails at the replica instead of reaching the writer. When the release has no read replica the primary is used instead, so the service still runs - `helm install` prints a warning in that case.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2642">olap.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2664">olap.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable the OLAP router</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2645">olap.fullnameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L2667">olap.fullnameOverride</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Override the generated name `<release>-hyperswitch-olap-server`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2704">olap.ingress.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2726">olap.ingress.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Publish this service through an Ingress</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2717">olap.istio.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2739">olap.istio.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Render a VirtualService and DestinationRule for this service. Set `hosts` and `gateways` to the same values as `istio.virtualService` above so Istio merges the two into one route table for the host. Istio does not guarantee rule ordering across VirtualServices on the same host, so keep the main router's catch-all from shadowing the paths claimed here.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2654">olap.replicas</a></div></td>
+    <td><div><a href="./values.yaml#L2676">olap.replicas</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Number of replicas; ignored when this service's autoscaling is enabled</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2678">olap.resources</a></div></td>
+    <td><div><a href="./values.yaml#L2700">olap.resources</a></div></td>
     <td><div><code>{}</code></div></td>
     <td>Workload settings; empty values fall back to `server.*` and then `global.*`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2658">olap.serviceAccountName</a></div></td>
+    <td><div><a href="./values.yaml#L2680">olap.serviceAccountName</a></div></td>
     <td><div><code>""</code></div></td>
     <td>ServiceAccount to run as. Empty reuses the release's router ServiceAccount, so this service inherits the same cloud identity instead of needing one of its own.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2648">olap.version</a></div></td>
+    <td><div><a href="./values.yaml#L2670">olap.version</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Image tag, registry and repository. Empty values fall back to `services.router.*`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2765">paymentMethodModular.configs</a></div></td>
+    <td><div><a href="./values.yaml#L2787">paymentMethodModular.configs</a></div></td>
     <td><div><code>{
   "micro_services": {
     "payment_methods_prefix": "v1"
@@ -448,11 +492,11 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Config overrides merged over `server.configs`, rendered as inline env</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2746">paymentMethodModular.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2768">paymentMethodModular.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable the payment method modular router</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2751">paymentMethodModular.fullnameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L2773">paymentMethodModular.fullnameOverride</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Override the generated name `<release>-hyperswitch-payment-method-modular-server`. Worth setting for release names longer than 21 characters, where the generated name is truncated at Kubernetes' 63 character limit.</td>
   </tr></tbody>
@@ -465,39 +509,39 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 	<th >Description</th>
 </thead>
 <tbody><tr>
-    <td><div><a href="./values.yaml#L2108">clickhouse.auth.password</a></div></td>
+    <td><div><a href="./values.yaml#L2130">clickhouse.auth.password</a></div></td>
     <td><div><code>"jhdvfvsnbdj"</code></div></td>
     <td>Clickhouse password</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2105">clickhouse.auth.username</a></div></td>
+    <td><div><a href="./values.yaml#L2127">clickhouse.auth.username</a></div></td>
     <td><div><code>"default"</code></div></td>
     <td>Clickhouse username</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2115">clickhouse.config.TZ</a></div></td>
+    <td><div><a href="./values.yaml#L2137">clickhouse.config.TZ</a></div></td>
     <td><div><code>"Asia/Kolkata"</code></div></td>
     <td>Clickhouse timezone</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2097">clickhouse.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2119">clickhouse.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Enable Bitnami Clickhouse sub-chart helm installation</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2101">clickhouse.fullnameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L2123">clickhouse.fullnameOverride</a></div></td>
     <td><div><code>"clickhouse"</code></div></td>
     <td>Name of the Clickhouse sub-chart</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2130">clickhouse.logLevel</a></div></td>
+    <td><div><a href="./values.yaml#L2152">clickhouse.logLevel</a></div></td>
     <td><div><code>"error"</code></div></td>
     <td>Clickhouse log level</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2121">clickhouse.replicaCount</a></div></td>
+    <td><div><a href="./values.yaml#L2143">clickhouse.replicaCount</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Clickhouse replica count</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2118">clickhouse.shards</a></div></td>
+    <td><div><a href="./values.yaml#L2140">clickhouse.shards</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Clickhouse shard count</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2127">clickhouse.zookeeper.replicaCount</a></div></td>
+    <td><div><a href="./values.yaml#L2149">clickhouse.zookeeper.replicaCount</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Zookerper replica count</td>
   </tr><tr>
@@ -569,55 +613,55 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>""</code></div></td>
     <td>External redis port, falls back to 6379 when unset</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2045">kafka.broker.replicaCount</a></div></td>
+    <td><div><a href="./values.yaml#L2067">kafka.broker.replicaCount</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Number of replicas to be used for broker</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2040">kafka.controller.replicaCount</a></div></td>
+    <td><div><a href="./values.yaml#L2062">kafka.controller.replicaCount</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Number of replicas to be used for controller</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2033">kafka.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2055">kafka.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Enable Bitnami Kafka sub-chart helm installation</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2036">kafka.fullnameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L2058">kafka.fullnameOverride</a></div></td>
     <td><div><code>"kafka0"</code></div></td>
     <td>Name of the Kafka sub-chart</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2064">kafka.listeners.client.protocol</a></div></td>
+    <td><div><a href="./values.yaml#L2086">kafka.listeners.client.protocol</a></div></td>
     <td><div><code>"PLAINTEXT"</code></div></td>
     <td>Listener client protocol</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2076">kafka.listeners.controller.protocol</a></div></td>
+    <td><div><a href="./values.yaml#L2098">kafka.listeners.controller.protocol</a></div></td>
     <td><div><code>"PLAINTEXT"</code></div></td>
     <td>Listener controller protocol</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2072">kafka.listeners.external.protocol</a></div></td>
+    <td><div><a href="./values.yaml#L2094">kafka.listeners.external.protocol</a></div></td>
     <td><div><code>"PLAINTEXT"</code></div></td>
     <td>Listener external protocol</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2068">kafka.listeners.interbroker.protocol</a></div></td>
+    <td><div><a href="./values.yaml#L2090">kafka.listeners.interbroker.protocol</a></div></td>
     <td><div><code>"PLAINTEXT"</code></div></td>
     <td>Listener interbroker protocol</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2080">kafka.provisioning.replicationFactor</a></div></td>
+    <td><div><a href="./values.yaml#L2102">kafka.provisioning.replicationFactor</a></div></td>
     <td><div><code>1</code></div></td>
     <td>kafka provisioning replicationFactor</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2059">kafka.service.ports.client</a></div></td>
+    <td><div><a href="./values.yaml#L2081">kafka.service.ports.client</a></div></td>
     <td><div><code>29092</code></div></td>
     <td>Client port for Kafka</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2054">kafka.zookeeper.replicaCount</a></div></td>
+    <td><div><a href="./values.yaml#L2076">kafka.zookeeper.replicaCount</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Number of replicas to be used for zookeeper</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2145">mailhog.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2167">mailhog.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Enable Bitnami Mailhog sub-chart helm installation for email testing</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2148">mailhog.fullnameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L2170">mailhog.fullnameOverride</a></div></td>
     <td><div><code>"mailhog"</code></div></td>
     <td>Name of the Mailhog sub-chart</td>
   </tr><tr>
@@ -685,11 +729,11 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>0</code></div></td>
     <td>Number of replicas to be used for replica</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2153">vector.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2175">vector.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Enable Bitnami Vector sub-chart helm installation</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2157">vector.env[0]</a></div></td>
+    <td><div><a href="./values.yaml#L2179">vector.env[0]</a></div></td>
     <td><div><code>{
   "name": "KAFKA_HOST",
   "value": "kafka0:29092"
@@ -1019,35 +1063,35 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 	<th >Description</th>
 </thead>
 <tbody><tr>
-    <td><div><a href="./values.yaml#L1678">ucsConnectorEvents.clickhouse.consumerGroup</a></div></td>
+    <td><div><a href="./values.yaml#L1700">ucsConnectorEvents.clickhouse.consumerGroup</a></div></td>
     <td><div><code>""</code></div></td>
     <td>ClickHouse consumer group override; empty uses <release>-clickhouse-prism-connector-events. Preserve the existing group on upgrades.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1655">ucsConnectorEvents.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1677">ucsConnectorEvents.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable UCS connector-event normalization and ClickHouse ingestion</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1670">ucsConnectorEvents.normalized.bootstrapServers</a></div></td>
+    <td><div><a href="./values.yaml#L1692">ucsConnectorEvents.normalized.bootstrapServers</a></div></td>
     <td><div><code>[
   "kafka0:29092"
 ]</code></div></td>
     <td>Kafka brokers to which normalized connector events are published</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1674">ucsConnectorEvents.normalized.topic</a></div></td>
+    <td><div><a href="./values.yaml#L1696">ucsConnectorEvents.normalized.topic</a></div></td>
     <td><div><code>"hyperswitch-prism-outgoing-connector-events"</code></div></td>
     <td>Normalized connector-event topic consumed by ClickHouse</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1659">ucsConnectorEvents.source.bootstrapServers</a></div></td>
+    <td><div><a href="./values.yaml#L1681">ucsConnectorEvents.source.bootstrapServers</a></div></td>
     <td><div><code>[
   "kafka0:29092"
 ]</code></div></td>
     <td>Kafka brokers from which raw UCS connector events are consumed</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1666">ucsConnectorEvents.source.consumerGroup</a></div></td>
+    <td><div><a href="./values.yaml#L1688">ucsConnectorEvents.source.consumerGroup</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Vector consumer group override; empty uses <release>-ucs-connector-events-normalizer. Preserve the existing group on upgrades.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1663">ucsConnectorEvents.source.topic</a></div></td>
+    <td><div><a href="./values.yaml#L1685">ucsConnectorEvents.source.topic</a></div></td>
     <td><div><code>"unified-connector-service-events"</code></div></td>
     <td>Raw UCS connector-event topic</td>
   </tr></tbody>
@@ -1215,11 +1259,46 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 ]</code></div></td>
     <td>Canary deployment steps with traffic percentage and pause duration</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1625">argoRollouts.canary.trafficRouting.headerRouting.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1615">argoRollouts.canary.trafficRouting.gatewayAPI.enabled</a></div></td>
+    <td><div><code>false</code></div></td>
+    <td>Enable HTTPRoute traffic routing for canary deployments</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1618">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.create</a></div></td>
+    <td><div><code>true</code></div></td>
+    <td>Create the HTTPRoute; false references an externally managed route</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1631">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.filters</a></div></td>
+    <td><div><code>[]</code></div></td>
+    <td>Optional HTTPRoute filters for the stable/canary rule</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1624">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.hostnames</a></div></td>
+    <td><div><code>[]</code></div></td>
+    <td>Optional HTTPRoute hostnames</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1626">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.matches</a></div></td>
+    <td><div><code>[
+  {
+    "path": {
+      "type": "PathPrefix",
+      "value": "/"
+    }
+  }
+]</code></div></td>
+    <td>HTTPRoute matches for the stable/canary rule</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1620">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.name</a></div></td>
+    <td><div><code>""</code></div></td>
+    <td>HTTPRoute name (defaults to <router-name>-httproute in the release namespace)</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1622">argoRollouts.canary.trafficRouting.gatewayAPI.httpRoute.parentRefs</a></div></td>
+    <td><div><code>[]</code></div></td>
+    <td>Gateway parent references; required when creating the route</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L1647">argoRollouts.canary.trafficRouting.headerRouting.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable header-based canary routing</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1630">argoRollouts.canary.trafficRouting.headerRouting.match</a></div></td>
+    <td><div><a href="./values.yaml#L1652">argoRollouts.canary.trafficRouting.headerRouting.match</a></div></td>
     <td><div><code>[
   {
     "headerName": "X-Canary-Test",
@@ -1230,11 +1309,11 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 ]</code></div></td>
     <td>Header matching rules</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1628">argoRollouts.canary.trafficRouting.headerRouting.routeName</a></div></td>
+    <td><div><a href="./values.yaml#L1650">argoRollouts.canary.trafficRouting.headerRouting.routeName</a></div></td>
     <td><div><code>"header-canary-route"</code></div></td>
     <td>Route name for managed header routing This route will be auto added to the VirtualService when headerRouting is enabled</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1611">argoRollouts.canary.trafficRouting.istio</a></div></td>
+    <td><div><a href="./values.yaml#L1633">argoRollouts.canary.trafficRouting.istio</a></div></td>
     <td><div><code>{
   "destinationRule": {
     "canarySubsetName": "canary",
@@ -1249,14 +1328,14 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Enable Istio traffic management for canary deployments</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1618">argoRollouts.canary.trafficRouting.istio.destinationRule</a></div></td>
+    <td><div><a href="./values.yaml#L1640">argoRollouts.canary.trafficRouting.istio.destinationRule</a></div></td>
     <td><div><code>{
   "canarySubsetName": "canary",
   "stableSubsetName": "stable"
 }</code></div></td>
     <td>DestinationRule subset names</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1614">argoRollouts.canary.trafficRouting.istio.virtualService</a></div></td>
+    <td><div><a href="./values.yaml#L1636">argoRollouts.canary.trafficRouting.istio.virtualService</a></div></td>
     <td><div><code>{
   "routeNames": [
     "primary"
@@ -1268,55 +1347,55 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>false</code></div></td>
     <td>Enable Argo Rollouts for canary deployments (uses Rollout resource instead of Deployment) When disabled, standard Kubernetes Deployment is used</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1636">argoRollouts.revisionHistoryLimit</a></div></td>
+    <td><div><a href="./values.yaml#L1658">argoRollouts.revisionHistoryLimit</a></div></td>
     <td><div><code>3</code></div></td>
     <td>Revision history limit for rollouts</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1640">autoscaling.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1662">autoscaling.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1642">autoscaling.maxReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L1664">autoscaling.maxReplicas</a></div></td>
     <td><div><code>5</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1641">autoscaling.minReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L1663">autoscaling.minReplicas</a></div></td>
     <td><div><code>3</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1643">autoscaling.targetCPUUtilizationPercentage</a></div></td>
+    <td><div><a href="./values.yaml#L1665">autoscaling.targetCPUUtilizationPercentage</a></div></td>
     <td><div><code>80</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2094">clickhouse.host</a></div></td>
+    <td><div><a href="./values.yaml#L2116">clickhouse.host</a></div></td>
     <td><div><code>"clickhouse"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2110">clickhouse.image.repository</a></div></td>
+    <td><div><a href="./values.yaml#L2132">clickhouse.image.repository</a></div></td>
     <td><div><code>"bitnamilegacy/clickhouse"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2111">clickhouse.image.tag</a></div></td>
+    <td><div><a href="./values.yaml#L2133">clickhouse.image.tag</a></div></td>
     <td><div><code>24.3</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2098">clickhouse.resourcesPreset</a></div></td>
+    <td><div><a href="./values.yaml#L2120">clickhouse.resourcesPreset</a></div></td>
     <td><div><code>"none"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2124">clickhouse.zookeeper.image.repository</a></div></td>
+    <td><div><a href="./values.yaml#L2146">clickhouse.zookeeper.image.repository</a></div></td>
     <td><div><code>"bitnamilegacy/zookeeper"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1963">disableInternalSecrets</a></div></td>
+    <td><div><a href="./values.yaml#L1985">disableInternalSecrets</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1968">externalSecretsOperator.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1990">externalSecretsOperator.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable External Secrets Operator resources</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2004">externalSecretsOperator.externalSecrets.secrets</a></div></td>
+    <td><div><a href="./values.yaml#L2026">externalSecretsOperator.externalSecrets.secrets</a></div></td>
     <td><div><code>[
   {
     "creationPolicy": "Owner",
@@ -1334,11 +1413,11 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 ]</code></div></td>
     <td>List of external secrets to create You can define multiple secrets here</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2011">externalSecretsOperator.externalSecrets.secrets[0].creationPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2033">externalSecretsOperator.externalSecrets.secrets[0].creationPolicy</a></div></td>
     <td><div><code>"Owner"</code></div></td>
     <td>Creation policy</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2013">externalSecretsOperator.externalSecrets.secrets[0].dataFrom</a></div></td>
+    <td><div><a href="./values.yaml#L2035">externalSecretsOperator.externalSecrets.secrets[0].dataFrom</a></div></td>
     <td><div><code>[
   {
     "extract": {
@@ -1348,19 +1427,19 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 ]</code></div></td>
     <td>Extract configuration (use dataFrom.extract for full secret)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2009">externalSecretsOperator.externalSecrets.secrets[0].refreshInterval</a></div></td>
+    <td><div><a href="./values.yaml#L2031">externalSecretsOperator.externalSecrets.secrets[0].refreshInterval</a></div></td>
     <td><div><code>"1h"</code></div></td>
     <td>Refresh interval</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2007">externalSecretsOperator.externalSecrets.secrets[0].targetName</a></div></td>
+    <td><div><a href="./values.yaml#L2029">externalSecretsOperator.externalSecrets.secrets[0].targetName</a></div></td>
     <td><div><code>"hyperswitch-secrets"</code></div></td>
     <td>Target secret name in Kubernetes</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1982">externalSecretsOperator.secretStore.name</a></div></td>
+    <td><div><a href="./values.yaml#L2004">externalSecretsOperator.secretStore.name</a></div></td>
     <td><div><code>"hyperswitch-secret-store"</code></div></td>
     <td>Name of the SecretStore</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1985">externalSecretsOperator.secretStore.provider</a></div></td>
+    <td><div><a href="./values.yaml#L2007">externalSecretsOperator.secretStore.provider</a></div></td>
     <td><div><code>{
   "aws": {
     "auth": {
@@ -1376,43 +1455,43 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Provider configuration (matches External Secrets Operator format) You can use any supported provider here see: https://external-secrets.io/latest/</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1974">externalSecretsOperator.serviceAccount.annotations</a></div></td>
+    <td><div><a href="./values.yaml#L1996">externalSecretsOperator.serviceAccount.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td>Annotations for the service account (e.g., IRSA role)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1972">externalSecretsOperator.serviceAccount.create</a></div></td>
+    <td><div><a href="./values.yaml#L1994">externalSecretsOperator.serviceAccount.create</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Create service account</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1976">externalSecretsOperator.serviceAccount.extraLabels</a></div></td>
+    <td><div><a href="./values.yaml#L1998">externalSecretsOperator.serviceAccount.extraLabels</a></div></td>
     <td><div><code>{}</code></div></td>
     <td>Extra labels for the service account</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1978">externalSecretsOperator.serviceAccount.name</a></div></td>
+    <td><div><a href="./values.yaml#L2000">externalSecretsOperator.serviceAccount.name</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Name of the service account (default: hyperswitch-eso-sa)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1645">hyperswitch-card-vault.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1667">hyperswitch-card-vault.enabled</a></div></td>
     <td><div><code>true</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1649">hyperswitch-card-vault.initDB.checkPGisUp.image</a></div></td>
+    <td><div><a href="./values.yaml#L1671">hyperswitch-card-vault.initDB.checkPGisUp.image</a></div></td>
     <td><div><code>"bitnamilegacy/postgresql:16.1.0-debian-11-r18"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1648">hyperswitch-card-vault.initDB.checkPGisUp.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L1670">hyperswitch-card-vault.initDB.checkPGisUp.imageRegistry</a></div></td>
     <td><div><code>"docker.io"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2090">initCH.checkCHisUp.image</a></div></td>
+    <td><div><a href="./values.yaml#L2112">initCH.checkCHisUp.image</a></div></td>
     <td><div><code>"bitnamilegacy/clickhouse:24.3"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2089">initCH.checkCHisUp.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L2111">initCH.checkCHisUp.imageRegistry</a></div></td>
     <td><div><code>"docker.io"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2091">initCH.checkCHisUp.maxAttempt</a></div></td>
+    <td><div><a href="./values.yaml#L2113">initCH.checkCHisUp.maxAttempt</a></div></td>
     <td><div><code>30</code></div></td>
     <td></td>
   </tr><tr>
@@ -1507,27 +1586,27 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 ]</code></div></td>
     <td>HTTP routing rules (ordered list) Note: Rules are processed in the order they appear in this list. Ensure specific routes (like /api/) come before catch-all routes (like /).</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2046">kafka.broker.resourcesPreset</a></div></td>
+    <td><div><a href="./values.yaml#L2068">kafka.broker.resourcesPreset</a></div></td>
     <td><div><code>"none"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2041">kafka.controller.resourcesPreset</a></div></td>
+    <td><div><a href="./values.yaml#L2063">kafka.controller.resourcesPreset</a></div></td>
     <td><div><code>"none"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2084">kafka.extraConfig</a></div></td>
+    <td><div><a href="./values.yaml#L2106">kafka.extraConfig</a></div></td>
     <td><div><code>"offsets.topic.replication.factor=1\ntransaction.state.log.replication.factor=1\n"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2030">kafka.image.repository</a></div></td>
+    <td><div><a href="./values.yaml#L2052">kafka.image.repository</a></div></td>
     <td><div><code>"bitnamilegacy/kafka"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2051">kafka.zookeeper.image.repository</a></div></td>
+    <td><div><a href="./values.yaml#L2073">kafka.zookeeper.image.repository</a></div></td>
     <td><div><code>"bitnamilegacy/zookeeper"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1638">loadBalancer.targetSecurityGroup</a></div></td>
+    <td><div><a href="./values.yaml#L1660">loadBalancer.targetSecurityGroup</a></div></td>
     <td><div><code>"loadBalancer-sg"</code></div></td>
     <td></td>
   </tr><tr>
@@ -1563,355 +1642,355 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>"ScheduleAnyway"</code></div></td>
     <td>Scheduling policy when the spread constraint cannot be satisfied. Allowed values: DoNotSchedule | ScheduleAnyway</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2681">olap.affinity</a></div></td>
+    <td><div><a href="./values.yaml#L2703">olap.affinity</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2683">olap.annotations</a></div></td>
+    <td><div><a href="./values.yaml#L2705">olap.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2699">olap.autoscaling.maxReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L2721">olap.autoscaling.maxReplicas</a></div></td>
     <td><div><code>4</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2698">olap.autoscaling.minReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L2720">olap.autoscaling.minReplicas</a></div></td>
     <td><div><code>2</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2700">olap.autoscaling.targetCPUUtilizationPercentage</a></div></td>
+    <td><div><a href="./values.yaml#L2722">olap.autoscaling.targetCPUUtilizationPercentage</a></div></td>
     <td><div><code>80</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2669">olap.database.replicaHost</a></div></td>
+    <td><div><a href="./values.yaml#L2691">olap.database.replicaHost</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2679">olap.env</a></div></td>
+    <td><div><a href="./values.yaml#L2701">olap.env</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2691">olap.extraContainers</a></div></td>
+    <td><div><a href="./values.yaml#L2713">olap.extraContainers</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2690">olap.extraVolumeMounts</a></div></td>
+    <td><div><a href="./values.yaml#L2712">olap.extraVolumeMounts</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2689">olap.extraVolumes</a></div></td>
+    <td><div><a href="./values.yaml#L2711">olap.extraVolumes</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2650">olap.image</a></div></td>
+    <td><div><a href="./values.yaml#L2672">olap.image</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2651">olap.imagePullPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2673">olap.imagePullPolicy</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2649">olap.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L2671">olap.imageRegistry</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2706">olap.ingress.annotations</a></div></td>
+    <td><div><a href="./values.yaml#L2728">olap.ingress.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2705">olap.ingress.className</a></div></td>
+    <td><div><a href="./values.yaml#L2727">olap.ingress.className</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2707">olap.ingress.hostname</a></div></td>
+    <td><div><a href="./values.yaml#L2729">olap.ingress.hostname</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2708">olap.ingress.path</a></div></td>
+    <td><div><a href="./values.yaml#L2730">olap.ingress.path</a></div></td>
     <td><div><code>"/olap"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2709">olap.ingress.pathType</a></div></td>
+    <td><div><a href="./values.yaml#L2731">olap.ingress.pathType</a></div></td>
     <td><div><code>"Prefix"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2710">olap.ingress.tls</a></div></td>
+    <td><div><a href="./values.yaml#L2732">olap.ingress.tls</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2735">olap.istio.destinationRule.trafficPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2757">olap.istio.destinationRule.trafficPolicy</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2719">olap.istio.virtualService.create</a></div></td>
+    <td><div><a href="./values.yaml#L2741">olap.istio.virtualService.create</a></div></td>
     <td><div><code>true</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2721">olap.istio.virtualService.gateways</a></div></td>
+    <td><div><a href="./values.yaml#L2743">olap.istio.virtualService.gateways</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2720">olap.istio.virtualService.hosts</a></div></td>
+    <td><div><a href="./values.yaml#L2742">olap.istio.virtualService.hosts</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2728">olap.istio.virtualService.http[0].match[0].uri.prefix</a></div></td>
+    <td><div><a href="./values.yaml#L2750">olap.istio.virtualService.http[0].match[0].uri.prefix</a></div></td>
     <td><div><code>"/olap/"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2725">olap.istio.virtualService.http[0].name</a></div></td>
+    <td><div><a href="./values.yaml#L2747">olap.istio.virtualService.http[0].name</a></div></td>
     <td><div><code>"primary"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2733">olap.istio.virtualService.http[0].retries</a></div></td>
+    <td><div><a href="./values.yaml#L2755">olap.istio.virtualService.http[0].retries</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2730">olap.istio.virtualService.http[0].rewrite.uri</a></div></td>
+    <td><div><a href="./values.yaml#L2752">olap.istio.virtualService.http[0].rewrite.uri</a></div></td>
     <td><div><code>"/"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2732">olap.istio.virtualService.http[0].timeout</a></div></td>
+    <td><div><a href="./values.yaml#L2754">olap.istio.virtualService.http[0].timeout</a></div></td>
     <td><div><code>"50s"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2731">olap.istio.virtualService.http[0].weight</a></div></td>
+    <td><div><a href="./values.yaml#L2753">olap.istio.virtualService.http[0].weight</a></div></td>
     <td><div><code>100</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2685">olap.labels</a></div></td>
+    <td><div><a href="./values.yaml#L2707">olap.labels</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2686">olap.livenessProbe</a></div></td>
+    <td><div><a href="./values.yaml#L2708">olap.livenessProbe</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2682">olap.nodeSelector</a></div></td>
+    <td><div><a href="./values.yaml#L2704">olap.nodeSelector</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2684">olap.podAnnotations</a></div></td>
+    <td><div><a href="./values.yaml#L2706">olap.podAnnotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2692">olap.progressDeadlineSeconds</a></div></td>
+    <td><div><a href="./values.yaml#L2714">olap.progressDeadlineSeconds</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2687">olap.readinessProbe</a></div></td>
+    <td><div><a href="./values.yaml#L2709">olap.readinessProbe</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2688">olap.strategy</a></div></td>
+    <td><div><a href="./values.yaml#L2710">olap.strategy</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2693">olap.terminationGracePeriodSeconds</a></div></td>
+    <td><div><a href="./values.yaml#L2715">olap.terminationGracePeriodSeconds</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2680">olap.tolerations</a></div></td>
+    <td><div><a href="./values.yaml#L2702">olap.tolerations</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2782">paymentMethodModular.affinity</a></div></td>
+    <td><div><a href="./values.yaml#L2804">paymentMethodModular.affinity</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2784">paymentMethodModular.annotations</a></div></td>
+    <td><div><a href="./values.yaml#L2806">paymentMethodModular.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2832">paymentMethodModular.argoRollouts</a></div></td>
+    <td><div><a href="./values.yaml#L2854">paymentMethodModular.argoRollouts</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2796">paymentMethodModular.autoscaling.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2818">paymentMethodModular.autoscaling.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2798">paymentMethodModular.autoscaling.maxReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L2820">paymentMethodModular.autoscaling.maxReplicas</a></div></td>
     <td><div><code>4</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2797">paymentMethodModular.autoscaling.minReplicas</a></div></td>
+    <td><div><a href="./values.yaml#L2819">paymentMethodModular.autoscaling.minReplicas</a></div></td>
     <td><div><code>1</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2799">paymentMethodModular.autoscaling.targetCPUUtilizationPercentage</a></div></td>
+    <td><div><a href="./values.yaml#L2821">paymentMethodModular.autoscaling.targetCPUUtilizationPercentage</a></div></td>
     <td><div><code>80</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2761">paymentMethodModular.database.masterHost</a></div></td>
+    <td><div><a href="./values.yaml#L2783">paymentMethodModular.database.masterHost</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2762">paymentMethodModular.database.replicaHost</a></div></td>
+    <td><div><a href="./values.yaml#L2784">paymentMethodModular.database.replicaHost</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2760">paymentMethodModular.database.useReplicaForMaster</a></div></td>
+    <td><div><a href="./values.yaml#L2782">paymentMethodModular.database.useReplicaForMaster</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2780">paymentMethodModular.env</a></div></td>
+    <td><div><a href="./values.yaml#L2802">paymentMethodModular.env</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2792">paymentMethodModular.extraContainers</a></div></td>
+    <td><div><a href="./values.yaml#L2814">paymentMethodModular.extraContainers</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2791">paymentMethodModular.extraVolumeMounts</a></div></td>
+    <td><div><a href="./values.yaml#L2813">paymentMethodModular.extraVolumeMounts</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2790">paymentMethodModular.extraVolumes</a></div></td>
+    <td><div><a href="./values.yaml#L2812">paymentMethodModular.extraVolumes</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2754">paymentMethodModular.image</a></div></td>
+    <td><div><a href="./values.yaml#L2776">paymentMethodModular.image</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2755">paymentMethodModular.imagePullPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2777">paymentMethodModular.imagePullPolicy</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2753">paymentMethodModular.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L2775">paymentMethodModular.imageRegistry</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2803">paymentMethodModular.ingress.annotations</a></div></td>
+    <td><div><a href="./values.yaml#L2825">paymentMethodModular.ingress.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2802">paymentMethodModular.ingress.className</a></div></td>
+    <td><div><a href="./values.yaml#L2824">paymentMethodModular.ingress.className</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2801">paymentMethodModular.ingress.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2823">paymentMethodModular.ingress.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2804">paymentMethodModular.ingress.hostname</a></div></td>
+    <td><div><a href="./values.yaml#L2826">paymentMethodModular.ingress.hostname</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2805">paymentMethodModular.ingress.path</a></div></td>
+    <td><div><a href="./values.yaml#L2827">paymentMethodModular.ingress.path</a></div></td>
     <td><div><code>"/v1/payment-methods"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2806">paymentMethodModular.ingress.pathType</a></div></td>
+    <td><div><a href="./values.yaml#L2828">paymentMethodModular.ingress.pathType</a></div></td>
     <td><div><code>"Prefix"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2807">paymentMethodModular.ingress.tls</a></div></td>
+    <td><div><a href="./values.yaml#L2829">paymentMethodModular.ingress.tls</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2831">paymentMethodModular.istio.destinationRule.trafficPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2853">paymentMethodModular.istio.destinationRule.trafficPolicy</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2809">paymentMethodModular.istio.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2831">paymentMethodModular.istio.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2811">paymentMethodModular.istio.virtualService.create</a></div></td>
+    <td><div><a href="./values.yaml#L2833">paymentMethodModular.istio.virtualService.create</a></div></td>
     <td><div><code>true</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2813">paymentMethodModular.istio.virtualService.gateways</a></div></td>
+    <td><div><a href="./values.yaml#L2835">paymentMethodModular.istio.virtualService.gateways</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2812">paymentMethodModular.istio.virtualService.hosts</a></div></td>
+    <td><div><a href="./values.yaml#L2834">paymentMethodModular.istio.virtualService.hosts</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2820">paymentMethodModular.istio.virtualService.http[0].match[0].uri.prefix</a></div></td>
+    <td><div><a href="./values.yaml#L2842">paymentMethodModular.istio.virtualService.http[0].match[0].uri.prefix</a></div></td>
     <td><div><code>"/v1/payment-methods"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2822">paymentMethodModular.istio.virtualService.http[0].match[1].uri.prefix</a></div></td>
+    <td><div><a href="./values.yaml#L2844">paymentMethodModular.istio.virtualService.http[0].match[1].uri.prefix</a></div></td>
     <td><div><code>"/v1/payment-method-sessions"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2824">paymentMethodModular.istio.virtualService.http[0].match[2].uri.prefix</a></div></td>
+    <td><div><a href="./values.yaml#L2846">paymentMethodModular.istio.virtualService.http[0].match[2].uri.prefix</a></div></td>
     <td><div><code>"/v1/customers"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2826">paymentMethodModular.istio.virtualService.http[0].match[3].uri.prefix</a></div></td>
+    <td><div><a href="./values.yaml#L2848">paymentMethodModular.istio.virtualService.http[0].match[3].uri.prefix</a></div></td>
     <td><div><code>"/v1/proxy"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2817">paymentMethodModular.istio.virtualService.http[0].name</a></div></td>
+    <td><div><a href="./values.yaml#L2839">paymentMethodModular.istio.virtualService.http[0].name</a></div></td>
     <td><div><code>"primary"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2829">paymentMethodModular.istio.virtualService.http[0].retries</a></div></td>
+    <td><div><a href="./values.yaml#L2851">paymentMethodModular.istio.virtualService.http[0].retries</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2828">paymentMethodModular.istio.virtualService.http[0].timeout</a></div></td>
+    <td><div><a href="./values.yaml#L2850">paymentMethodModular.istio.virtualService.http[0].timeout</a></div></td>
     <td><div><code>"50s"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2827">paymentMethodModular.istio.virtualService.http[0].weight</a></div></td>
+    <td><div><a href="./values.yaml#L2849">paymentMethodModular.istio.virtualService.http[0].weight</a></div></td>
     <td><div><code>100</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2786">paymentMethodModular.labels</a></div></td>
+    <td><div><a href="./values.yaml#L2808">paymentMethodModular.labels</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2787">paymentMethodModular.livenessProbe</a></div></td>
+    <td><div><a href="./values.yaml#L2809">paymentMethodModular.livenessProbe</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2783">paymentMethodModular.nodeSelector</a></div></td>
+    <td><div><a href="./values.yaml#L2805">paymentMethodModular.nodeSelector</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2785">paymentMethodModular.podAnnotations</a></div></td>
+    <td><div><a href="./values.yaml#L2807">paymentMethodModular.podAnnotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2793">paymentMethodModular.progressDeadlineSeconds</a></div></td>
+    <td><div><a href="./values.yaml#L2815">paymentMethodModular.progressDeadlineSeconds</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2788">paymentMethodModular.readinessProbe</a></div></td>
+    <td><div><a href="./values.yaml#L2810">paymentMethodModular.readinessProbe</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2756">paymentMethodModular.replicas</a></div></td>
+    <td><div><a href="./values.yaml#L2778">paymentMethodModular.replicas</a></div></td>
     <td><div><code>1</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2779">paymentMethodModular.resources</a></div></td>
+    <td><div><a href="./values.yaml#L2801">paymentMethodModular.resources</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2757">paymentMethodModular.serviceAccountName</a></div></td>
+    <td><div><a href="./values.yaml#L2779">paymentMethodModular.serviceAccountName</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2789">paymentMethodModular.strategy</a></div></td>
+    <td><div><a href="./values.yaml#L2811">paymentMethodModular.strategy</a></div></td>
     <td><div><code>{}</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2794">paymentMethodModular.terminationGracePeriodSeconds</a></div></td>
+    <td><div><a href="./values.yaml#L2816">paymentMethodModular.terminationGracePeriodSeconds</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2781">paymentMethodModular.tolerations</a></div></td>
+    <td><div><a href="./values.yaml#L2803">paymentMethodModular.tolerations</a></div></td>
     <td><div><code>[]</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2752">paymentMethodModular.version</a></div></td>
+    <td><div><a href="./values.yaml#L2774">paymentMethodModular.version</a></div></td>
     <td><div><code>""</code></div></td>
     <td></td>
   </tr><tr>
@@ -3045,54 +3124,54 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>true</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2478">superpositionDB.aliasService</a></div></td>
+    <td><div><a href="./values.yaml#L2500">superpositionDB.aliasService</a></div></td>
     <td><div><code>"superposition-db"</code></div></td>
     <td>Name of the ExternalName Service. Must match the host in `superposition.configs.db_host`. Change both together if two releases share a namespace.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2475">superpositionDB.enable</a></div></td>
+    <td><div><a href="./values.yaml#L2497">superpositionDB.enable</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Create the alias Service and, if enabled below, run the schema Job.  Off by default: the alias Service has a fixed, release-independent name (that is the point of it), so two releases of this chart in one namespace would collide on it. Turn it on when a single release owns the namespace - `hyperswitch-stack` does exactly that. When you do, set `superposition.configs.db_host` to `<aliasService>:5432` and `db_name` / `db_user` / `secrets.db_password` to this release's PostgreSQL credentials.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2493">superpositionDB.migration.baseUrl</a></div></td>
+    <td><div><a href="./values.yaml#L2515">superpositionDB.migration.baseUrl</a></div></td>
     <td><div><code>"https://raw.githubusercontent.com/juspay/superposition"</code></div></td>
     <td>Base URL of the superposition source repository</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2481">superpositionDB.migration.enable</a></div></td>
+    <td><div><a href="./values.yaml#L2503">superpositionDB.migration.enable</a></div></td>
     <td><div><code>true</code></div></td>
     <td>Fetch the Superposition global schema and apply it to `superposition.configs.db_name`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2497">superpositionDB.migration.fetch</a></div></td>
+    <td><div><a href="./values.yaml#L2519">superpositionDB.migration.fetch</a></div></td>
     <td><div><code>{
   "image": "curlimages/curl:8.11.1",
   "imageRegistry": "docker.io"
 }</code></div></td>
     <td>Image used to download the schema; needs `curl` and `sh`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2485">superpositionDB.migration.image</a></div></td>
+    <td><div><a href="./values.yaml#L2507">superpositionDB.migration.image</a></div></td>
     <td><div><code>"bitnamilegacy/postgresql:16.1.0-debian-11-r18"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2484">superpositionDB.migration.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L2506">superpositionDB.migration.imageRegistry</a></div></td>
     <td><div><code>"docker.io"</code></div></td>
     <td>Image that runs `psql`. Needs the PostgreSQL client only; the download happens in a separate init container because this image ships neither curl nor wget.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2495">superpositionDB.migration.path</a></div></td>
+    <td><div><a href="./values.yaml#L2517">superpositionDB.migration.path</a></div></td>
     <td><div><code>"superposition.sql"</code></div></td>
     <td>Path of the global schema inside that repository</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2491">superpositionDB.migration.version</a></div></td>
+    <td><div><a href="./values.yaml#L2513">superpositionDB.migration.version</a></div></td>
     <td><div><code>"v0.122.0"</code></div></td>
     <td>Superposition ref the schema is fetched from. Keep this in step with the `superposition` dependency in Chart.yaml - the schema and the binary are released together. This mirrors `initDB`, which pulls the hyperswitch migrations at `services.router.version`. When upgrading with `--reuse-values`, set `superpositionDB.migration.version` explicitly to the new bundled tag so the schema job uses the matching release.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1955">superpositionFallback.configMap</a></div></td>
+    <td><div><a href="./values.yaml#L1977">superpositionFallback.configMap</a></div></td>
     <td><div><code>"superposition-seed"</code></div></td>
     <td>Name of the ConfigMap holding the seed file, for `source: configMap`. Create it yourself; it is not part of the chart.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1931">superpositionFallback.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1953">superpositionFallback.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Mount a Superposition seed file as the fallback config source</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1935">superpositionFallback.fetch</a></div></td>
+    <td><div><a href="./values.yaml#L1957">superpositionFallback.fetch</a></div></td>
     <td><div><code>{
   "baseUrl": "https://raw.githubusercontent.com/juspay/hyperswitch",
   "image": "curlimages/curl:8.11.1",
@@ -3112,74 +3191,74 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Settings for `source: fetch`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1941">superpositionFallback.fetch.baseUrl</a></div></td>
+    <td><div><a href="./values.yaml#L1963">superpositionFallback.fetch.baseUrl</a></div></td>
     <td><div><code>"https://raw.githubusercontent.com/juspay/hyperswitch"</code></div></td>
     <td>Base URL of the hyperswitch source repository</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1939">superpositionFallback.fetch.image</a></div></td>
+    <td><div><a href="./values.yaml#L1961">superpositionFallback.fetch.image</a></div></td>
     <td><div><code>"curlimages/curl:8.11.1"</code></div></td>
     <td>Image that performs the download; needs `curl`, `sh`, and `sed`</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1937">superpositionFallback.fetch.imageRegistry</a></div></td>
+    <td><div><a href="./values.yaml#L1959">superpositionFallback.fetch.imageRegistry</a></div></td>
     <td><div><code>"docker.io"</code></div></td>
     <td>Registry for the image that performs the download</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1943">superpositionFallback.fetch.path</a></div></td>
+    <td><div><a href="./values.yaml#L1965">superpositionFallback.fetch.path</a></div></td>
     <td><div><code>"config/superposition_seed.toml"</code></div></td>
     <td>Path of the seed file inside that repository</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1945">superpositionFallback.fetch.version</a></div></td>
+    <td><div><a href="./values.yaml#L1967">superpositionFallback.fetch.version</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Ref to download from. Empty means `services.router.version`, so the seed matches the router.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1957">superpositionFallback.key</a></div></td>
+    <td><div><a href="./values.yaml#L1979">superpositionFallback.key</a></div></td>
     <td><div><code>"superposition_seed.toml"</code></div></td>
     <td>Key inside that ConfigMap</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1961">superpositionFallback.mountPath</a></div></td>
+    <td><div><a href="./values.yaml#L1983">superpositionFallback.mountPath</a></div></td>
     <td><div><code>"/local/config/superposition/superposition_seed.toml"</code></div></td>
     <td>Path the file is mounted at, and the value of ROUTER__SUPERPOSITION__BACKUP_FILE_PATH. Under `source: fetch` the parent directory is the mount point, so keep it in a directory of its own rather than directly in /local/config.</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1933">superpositionFallback.source</a></div></td>
+    <td><div><a href="./values.yaml#L1955">superpositionFallback.source</a></div></td>
     <td><div><code>"fetch"</code></div></td>
     <td>Where the seed file comes from: `fetch` (init container) or `configMap` (bring your own)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2432">superposition_fallback_cronjob.aws_kms</a></div></td>
+    <td><div><a href="./values.yaml#L2454">superposition_fallback_cronjob.aws_kms</a></div></td>
     <td><div><code>{
   "key_id": "",
   "region": ""
 }</code></div></td>
     <td>AWS KMS configuration used by the config backup job</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2436">superposition_fallback_cronjob.aws_kms.key_id</a></div></td>
+    <td><div><a href="./values.yaml#L2458">superposition_fallback_cronjob.aws_kms.key_id</a></div></td>
     <td><div><code>""</code></div></td>
     <td>KMS key ID or ARN used for encryption and decryption</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2434">superposition_fallback_cronjob.aws_kms.region</a></div></td>
+    <td><div><a href="./values.yaml#L2456">superposition_fallback_cronjob.aws_kms.region</a></div></td>
     <td><div><code>""</code></div></td>
     <td>AWS region containing the KMS key</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2414">superposition_fallback_cronjob.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2436">superposition_fallback_cronjob.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable the CronJob that syncs superposition config to EFS</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2428">superposition_fallback_cronjob.failedJobsHistoryLimit</a></div></td>
+    <td><div><a href="./values.yaml#L2450">superposition_fallback_cronjob.failedJobsHistoryLimit</a></div></td>
     <td><div><code>1</code></div></td>
     <td>Number of failed job runs to retain in history</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2420">superposition_fallback_cronjob.image</a></div></td>
+    <td><div><a href="./values.yaml#L2442">superposition_fallback_cronjob.image</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Container image for the backup job</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2422">superposition_fallback_cronjob.imagePullPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2444">superposition_fallback_cronjob.imagePullPolicy</a></div></td>
     <td><div><code>"IfNotPresent"</code></div></td>
     <td>Image pull policy</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2416">superposition_fallback_cronjob.name</a></div></td>
+    <td><div><a href="./values.yaml#L2438">superposition_fallback_cronjob.name</a></div></td>
     <td><div><code>"superposition-config-backup-cronjob"</code></div></td>
     <td>Name of the CronJob resource</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2452">superposition_fallback_cronjob.resources</a></div></td>
+    <td><div><a href="./values.yaml#L2474">superposition_fallback_cronjob.resources</a></div></td>
     <td><div><code>{
   "limits": {
     "cpu": "100m",
@@ -3192,23 +3271,23 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Resource requests and limits for the cronjob container</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2424">superposition_fallback_cronjob.restartPolicy</a></div></td>
+    <td><div><a href="./values.yaml#L2446">superposition_fallback_cronjob.restartPolicy</a></div></td>
     <td><div><code>"OnFailure"</code></div></td>
     <td>Restart policy for the job pod</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2430">superposition_fallback_cronjob.retentionCount</a></div></td>
+    <td><div><a href="./values.yaml#L2452">superposition_fallback_cronjob.retentionCount</a></div></td>
     <td><div><code>"10"</code></div></td>
     <td>Number of backup files to retain in EFS</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2418">superposition_fallback_cronjob.schedule</a></div></td>
+    <td><div><a href="./values.yaml#L2440">superposition_fallback_cronjob.schedule</a></div></td>
     <td><div><code>"* * * * *"</code></div></td>
     <td>Cron schedule (minimum Kubernetes CronJob interval is 1 minute)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2426">superposition_fallback_cronjob.successfulJobsHistoryLimit</a></div></td>
+    <td><div><a href="./values.yaml#L2448">superposition_fallback_cronjob.successfulJobsHistoryLimit</a></div></td>
     <td><div><code>3</code></div></td>
     <td>Number of successful job runs to retain in history</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2438">superposition_fallback_cronjob.superposition</a></div></td>
+    <td><div><a href="./values.yaml#L2460">superposition_fallback_cronjob.superposition</a></div></td>
     <td><div><code>{
   "endpoint": "http://localhost:8081",
   "orgId": "",
@@ -3218,91 +3297,91 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
 }</code></div></td>
     <td>Superposition service connection details</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2440">superposition_fallback_cronjob.superposition.endpoint</a></div></td>
+    <td><div><a href="./values.yaml#L2462">superposition_fallback_cronjob.superposition.endpoint</a></div></td>
     <td><div><code>"http://localhost:8081"</code></div></td>
     <td>Superposition API endpoint URL</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2448">superposition_fallback_cronjob.superposition.orgId</a></div></td>
+    <td><div><a href="./values.yaml#L2470">superposition_fallback_cronjob.superposition.orgId</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Superposition organisation ID (must match superposition.org_id)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2446">superposition_fallback_cronjob.superposition.tokenSecretKey</a></div></td>
+    <td><div><a href="./values.yaml#L2468">superposition_fallback_cronjob.superposition.tokenSecretKey</a></div></td>
     <td><div><code>"ROUTER__SUPERPOSITION__TOKEN"</code></div></td>
     <td>Key within the secret that holds the token value</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2444">superposition_fallback_cronjob.superposition.tokenSecretName</a></div></td>
+    <td><div><a href="./values.yaml#L2466">superposition_fallback_cronjob.superposition.tokenSecretName</a></div></td>
     <td><div><code>"hyperswitch-secrets"</code></div></td>
     <td>Name of the Kubernetes Secret containing the Superposition API token.   tokenSecretName: "hyperswitch-secrets"   tokenSecretKey: "ROUTER__SUPERPOSITION__TOKEN"</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2450">superposition_fallback_cronjob.superposition.workspaceId</a></div></td>
+    <td><div><a href="./values.yaml#L2472">superposition_fallback_cronjob.superposition.workspaceId</a></div></td>
     <td><div><code>""</code></div></td>
     <td>Superposition workspace ID (must match superposition.workspace_id)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2402">superposition_fallback_efs.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L2424">superposition_fallback_efs.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td>Enable creation of an EFS-backed PVC and volumeMounts in all pods</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2410">superposition_fallback_efs.mountPath</a></div></td>
+    <td><div><a href="./values.yaml#L2432">superposition_fallback_efs.mountPath</a></div></td>
     <td><div><code>"/mnt/data"</code></div></td>
     <td>Mount path inside the containers for the EFS volume</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2404">superposition_fallback_efs.pvcName</a></div></td>
+    <td><div><a href="./values.yaml#L2426">superposition_fallback_efs.pvcName</a></div></td>
     <td><div><code>"superposition-config-backup"</code></div></td>
     <td>Name of the PersistentVolumeClaim to create and reference</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2408">superposition_fallback_efs.storage</a></div></td>
+    <td><div><a href="./values.yaml#L2430">superposition_fallback_efs.storage</a></div></td>
     <td><div><code>"1Gi"</code></div></td>
     <td>Storage size for the PVC</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L2406">superposition_fallback_efs.storageClassName</a></div></td>
+    <td><div><a href="./values.yaml#L2428">superposition_fallback_efs.storageClassName</a></div></td>
     <td><div><code>"efs-sc"</code></div></td>
     <td>StorageClass to use for the PVC (must have an EFS CSI provisioner)</td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1802">ucsConnectorEvents.containerPorts[0].containerPort</a></div></td>
+    <td><div><a href="./values.yaml#L1824">ucsConnectorEvents.containerPorts[0].containerPort</a></div></td>
     <td><div><code>8686</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1801">ucsConnectorEvents.containerPorts[0].name</a></div></td>
+    <td><div><a href="./values.yaml#L1823">ucsConnectorEvents.containerPorts[0].name</a></div></td>
     <td><div><code>"api"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1792">ucsConnectorEvents.nameOverride</a></div></td>
+    <td><div><a href="./values.yaml#L1814">ucsConnectorEvents.nameOverride</a></div></td>
     <td><div><code>"ucs-connector-events-normalizer"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1805">ucsConnectorEvents.readinessProbe.httpGet.path</a></div></td>
+    <td><div><a href="./values.yaml#L1827">ucsConnectorEvents.readinessProbe.httpGet.path</a></div></td>
     <td><div><code>"/health"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1806">ucsConnectorEvents.readinessProbe.httpGet.port</a></div></td>
+    <td><div><a href="./values.yaml#L1828">ucsConnectorEvents.readinessProbe.httpGet.port</a></div></td>
     <td><div><code>"api"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1794">ucsConnectorEvents.replicas</a></div></td>
+    <td><div><a href="./values.yaml#L1816">ucsConnectorEvents.replicas</a></div></td>
     <td><div><code>1</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1812">ucsConnectorEvents.resources.limits.memory</a></div></td>
+    <td><div><a href="./values.yaml#L1834">ucsConnectorEvents.resources.limits.memory</a></div></td>
     <td><div><code>"512Mi"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1809">ucsConnectorEvents.resources.requests.cpu</a></div></td>
+    <td><div><a href="./values.yaml#L1831">ucsConnectorEvents.resources.requests.cpu</a></div></td>
     <td><div><code>"100m"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1810">ucsConnectorEvents.resources.requests.memory</a></div></td>
+    <td><div><a href="./values.yaml#L1832">ucsConnectorEvents.resources.requests.memory</a></div></td>
     <td><div><code>"128Mi"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1793">ucsConnectorEvents.role</a></div></td>
+    <td><div><a href="./values.yaml#L1815">ucsConnectorEvents.role</a></div></td>
     <td><div><code>"Stateless-Aggregator"</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1797">ucsConnectorEvents.service.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1819">ucsConnectorEvents.service.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr><tr>
-    <td><div><a href="./values.yaml#L1799">ucsConnectorEvents.serviceHeadless.enabled</a></div></td>
+    <td><div><a href="./values.yaml#L1821">ucsConnectorEvents.serviceHeadless.enabled</a></div></td>
     <td><div><code>false</code></div></td>
     <td></td>
   </tr>

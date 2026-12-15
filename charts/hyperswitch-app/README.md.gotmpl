@@ -7,6 +7,50 @@
 
 This section outlines cloud-provider agnostic deployment steps for easy installation of the Hyperswitch stack on your K8s cluster
 
+## Gateway API canary routing
+
+To use HTTPRoute instead of Istio for Argo Rollouts, install the Gateway API CRDs,
+a compatible Gateway controller and the
+[Argo Rollouts Gateway API plugin](https://rollouts-plugin-trafficrouter-gatewayapi.readthedocs.io/en/latest/installation/)
+with permission to read Services and read/update/patch HTTPRoutes. Provision the
+Gateway separately, then configure:
+
+```yaml
+argoRollouts:
+  enabled: true
+  canary:
+    trafficRouting:
+      istio:
+        enabled: false
+      gatewayAPI:
+        enabled: true
+        httpRoute:
+          parentRefs:
+            - name: public-gateway
+              namespace: gateway-system
+          hostnames:
+            - payments.example.com
+```
+
+The chart creates an HTTPRoute named `<router-name>-httproute` and a
+`<router-name>-canary` Service. The existing router Service is the stable Service;
+Argo Rollouts manages the revision selectors of both Services. The route initially
+sends 100% of traffic to stable and 0% to canary on port 80. Existing ingress or
+other consumers of the original Service therefore reach the stable revision.
+
+Set `gatewayAPI.httpRoute.name` to customize the route name. Set `create: false`
+to reference an existing HTTPRoute in the release namespace; it must reference
+both generated Service names on port 80. `matches` and `filters` customize the
+single weighted rule in a chart-created route. Configure GitOps reconciliation
+to ignore controller-managed HTTPRoute backend weights and Service revision
+selectors so it does not undo rollout changes.
+
+OLAP and payment-method routers inherit these settings and can override them
+under `olap.argoRollouts` and `paymentMethodModular.argoRollouts`. Give each router
+a distinct route name (or leave the name empty for automatic names), and configure
+hosts/path matches for its traffic. Gateway API and Istio rollout traffic routing
+are mutually exclusive. Gateway API routing is disabled by default.
+
 ## Installation
 
 ### Upgrading to App Server v1.131.0

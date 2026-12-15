@@ -1607,6 +1607,28 @@ argoRollouts:
                 and on() (sum(rate(REQUEST_TIME_count{pod=~".*-{{args.canary-hash}}-.*"}[5m])) > 0.5)
     # Traffic routing via Istio (requires istio.enabled: true)
     trafficRouting:
+      # Gateway API requires the Argo Rollouts argoproj-labs/gatewayAPI plugin,
+      # Gateway API CRDs and a Gateway controller installed separately.
+      # Disable trafficRouting.istio.enabled when enabling this provider.
+      gatewayAPI:
+        # -- Enable HTTPRoute traffic routing for canary deployments
+        enabled: false
+        httpRoute:
+          # -- Create the HTTPRoute; false references an externally managed route
+          create: true
+          # -- HTTPRoute name (defaults to <router-name>-httproute in the release namespace)
+          name: ""
+          # -- Gateway parent references; required when creating the route
+          parentRefs: []
+          # -- Optional HTTPRoute hostnames
+          hostnames: []
+          # -- HTTPRoute matches for the stable/canary rule
+          matches:
+            - path:
+                type: PathPrefix
+                value: /
+          # -- Optional HTTPRoute filters for the stable/canary rule
+          filters: []
       # -- Enable Istio traffic management for canary deployments
       istio:
         enabled: true

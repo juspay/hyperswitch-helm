@@ -233,8 +233,20 @@ spec:
       {{- with $ar.canary.maxUnavailable}}
       maxUnavailable: {{ . }}
       {{- end }}
+      {{- $gateway := default dict $ar.canary.trafficRouting.gatewayAPI }}
+      {{- if and $gateway.enabled $ar.canary.trafficRouting.istio.enabled }}
+      {{- fail "Gateway API and Istio rollout traffic routing cannot both be enabled; disable argoRollouts.canary.trafficRouting.istio.enabled when using gatewayAPI" }}
+      {{- end }}
+      {{- if $gateway.enabled }}
+      stableService: {{ $name }}
+      canaryService: {{ $name }}-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: {{ default (printf "%s-httproute" $name) $gateway.httpRoute.name | quote }}
+            namespace: {{ $root.Release.Namespace }}
+      {{- end }}
       # Istio traffic routing configuration
-      # TODO: Add support for other traffic routers (e.g., Nginx, SMI)
       {{- if $ar.canary.trafficRouting.istio.enabled }}
       {{- if not $istioEnabled }}
       {{- if $key }}
@@ -443,12 +455,26 @@ spec:
 
 {{/* ClusterIP Service fronting one router */}}
 {{- define "hyperswitch.router.service" -}}
+{{- include "hyperswitch.router.serviceResource" . }}
+{{- $root := .root -}}
+{{- $svc := default dict (index $root.Values .key) -}}
+{{- $ar := deepCopy $root.Values.argoRollouts -}}
+{{- if and .key $svc.argoRollouts -}}
+{{- $ar = mergeOverwrite $ar (deepCopy $svc.argoRollouts) -}}
+{{- end -}}
+{{- if and $ar.enabled (dig "gatewayAPI" "enabled" false $ar.canary.trafficRouting) }}
+---
+{{ include "hyperswitch.router.serviceResource" (dict "root" $root "key" .key "canary" true) }}
+{{- end -}}
+{{- end -}}
+
+{{- define "hyperswitch.router.serviceResource" -}}
 {{- $root := .root -}}
 {{- $name := include "hyperswitch.router.name" . -}}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $name }}
+  name: {{ $name }}{{ if .canary }}-canary{{ end }}
   namespace: {{ $root.Release.Namespace }}
 spec:
   internalTrafficPolicy: Cluster
