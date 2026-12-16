@@ -131,7 +131,7 @@ serviceAccount:
 
 # -- pod annotations
 podAnnotations: {}
-# -- pod labels
+# -- Extra pod labels. Chart-defined labels take precedence on collisions.
 podLabels: {}
 
 # -- pod security context
