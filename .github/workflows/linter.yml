@@ -24,17 +24,21 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Lint Code Base
-        uses: docker://github/super-linter:v3.12.0
+        uses: super-linter/super-linter@93e067cf8298498f3eb01853db18839d933b0eee # v3.14.5
         env:
           FILTER_REGEX_EXCLUDE: .*(README\.md|Chart\.yaml|NOTES\.txt).*
           FILTER_REGEX_INCLUDE: .*
           VALIDATE_ALL_CODEBASE: false
+          # Duplicate detection was not part of the previous v3.12.0 checks.
+          VALIDATE_JSCPD: false
           VALIDATE_KUBERNETES_KUBEVAL: false
           VALIDATE_YAML: false
           DEFAULT_BRANCH: main
+          MULTI_STATUS: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   helm-ct-lint:
