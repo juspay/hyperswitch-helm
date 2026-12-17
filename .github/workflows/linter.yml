@@ -38,6 +38,7 @@ jobs:
           VALIDATE_YAML_PRETTIER: false
           DEFAULT_BRANCH: main
           MULTI_STATUS: false
+          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   helm-ct-lint:
