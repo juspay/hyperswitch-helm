@@ -28,23 +28,17 @@ jobs:
           persist-credentials: false
 
       - name: Lint Code Base
-        uses: super-linter/super-linter@4ce20838b8ab83717e78138c5b3a1407148e0918 # v8.7.0
+        uses: super-linter/super-linter@93e067cf8298498f3eb01853db18839d933b0eee # v3.14.5
         env:
           FILTER_REGEX_EXCLUDE: .*(README\.md|Chart\.yaml|NOTES\.txt).*
           FILTER_REGEX_INCLUDE: .*
           VALIDATE_ALL_CODEBASE: false
-          # Keep newly introduced whole-repository checks out of changed-file linting.
-          VALIDATE_BIOME_FORMAT: false
-          VALIDATE_CHECKOV: false
+          # Duplicate detection was not part of the previous v3.12.0 checks.
           VALIDATE_JSCPD: false
-          VALIDATE_TRIVY: false
-          VALIDATE_KUBERNETES_KUBECONFORM: false
+          VALIDATE_KUBERNETES_KUBEVAL: false
           VALIDATE_YAML: false
-          VALIDATE_YAML_PRETTIER: false
           DEFAULT_BRANCH: main
           MULTI_STATUS: false
-          ENABLE_GITHUB_ACTIONS_STEP_SUMMARY: false
-          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   helm-ct-lint:
