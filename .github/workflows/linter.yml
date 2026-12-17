@@ -33,8 +33,10 @@ jobs:
           FILTER_REGEX_EXCLUDE: .*(README\.md|Chart\.yaml|NOTES\.txt).*
           FILTER_REGEX_INCLUDE: .*
           VALIDATE_ALL_CODEBASE: false
-          # These new checks scan the whole repository, including unchanged files.
+          # Keep newly introduced whole-repository checks out of changed-file linting.
           VALIDATE_BIOME_FORMAT: false
+          VALIDATE_CHECKOV: false
+          VALIDATE_JSCPD: false
           VALIDATE_TRIVY: false
           VALIDATE_KUBERNETES_KUBECONFORM: false
           VALIDATE_YAML: false
