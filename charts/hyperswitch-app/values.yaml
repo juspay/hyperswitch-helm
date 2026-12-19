@@ -1372,7 +1372,7 @@ externalPostgresql:
       # @section -- Dependencies configuration
       database: "hyperswitch"
   readOnly:
-    # -- External postgres read only host enabled or disabled
+    # -- External postgres read only host enabled or disabled. When disabled, the replica pool uses the primary
     # @section -- Dependencies configuration
     enabled: false
     # -- External postgres read only host
