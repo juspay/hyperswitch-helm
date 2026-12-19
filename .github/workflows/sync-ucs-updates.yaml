@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   sync-ucs:
+    environment: sync
     runs-on: ubuntu-latest
 
     steps:
