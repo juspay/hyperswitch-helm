@@ -1,4 +1,6 @@
 {{- $multiAz := .Values.multiAz | default dict -}}
+{{- $secretName := include "hyperswitch-card-vault.secretName" . | quote -}}
+{{- $existingMTLSSecret := and .Values.secrets.existingSecret (eq .Values.server.external_key_manager.mode "enabled_with_mtls") -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,7 +25,9 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if not .Values.secrets.existingSecret }}
         checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        {{- end }}
         {{- with (default .Values.global.annotations .Values.server.pod.annotations) }}
         {{- toYaml . | nindent 8 }} 
         {{- end }}
@@ -65,12 +69,12 @@ spec:
             - name: CUSTODIAN_KEY1
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: CUSTODIAN__KEY1
             - name: CUSTODIAN_KEY2
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: CUSTODIAN__KEY2
           command: ["/bin/sh", "-c"]
           args:
@@ -130,7 +134,7 @@ spec:
             - name: LOCKER__DATABASE__PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__DATABASE__PASSWORD
             - name: LOCKER__DATABASE__HOST
               value: {{ include "locker-psql.host" . }}
@@ -149,17 +153,17 @@ spec:
             - name: LOCKER__SECRETS__LOCKER_PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__SECRETS__LOCKER_PRIVATE_KEY
             - name: LOCKER__TENANT_SECRETS__PUBLIC__MASTER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__TENANT_SECRETS__PUBLIC__MASTER_KEY
             - name: LOCKER__TENANT_SECRETS__PUBLIC__PUBLIC_KEY
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__TENANT_SECRETS__PUBLIC__PUBLIC_KEY
             - name: LOCKER__TENANT_SECRETS__PUBLIC__SCHEMA
               value: {{ .Values.tenant_secrets.public.schema | quote }}
@@ -171,12 +175,12 @@ spec:
             - name: LOCKER__SECRETS_MANAGEMENT__AWS_KMS__KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__SECRETS_MANAGEMENT__AWS_KMS__KEY_ID
             - name: LOCKER__SECRETS_MANAGEMENT__AWS_KMS__REGION
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__SECRETS_MANAGEMENT__AWS_KMS__REGION
             {{- else if eq .Values.backend "hashi_corp_vault" }}
             - name: LOCKER__SECRETS_MANAGEMENT__SECRETS_MANAGER
@@ -186,7 +190,7 @@ spec:
             - name: LOCKER__SECRETS_MANAGEMENT__HASHI_CORP_VAULT__TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__SECRETS_MANAGEMENT__HASHI_CORP_VAULT__TOKEN
             {{- end }}
             - name: LOCKER__CACHE__MAX_CAPACITY
@@ -207,32 +211,32 @@ spec:
             - name: LOCKER__METRICS__BACKGROUND_METRICS_COLLECTION_INTERVAL_SECS
               value: {{ .Values.server.metrics.background_metrics_collection_interval_secs | default 15 | quote }}
             {{- end }}
-            {{- if .Values.secrets.external_key_manager.caCert }}
+            {{- if or $existingMTLSSecret .Values.secrets.external_key_manager.caCert }}
             - name: LOCKER__EXTERNAL_KEY_MANAGER__CA_CERT
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__EXTERNAL_KEY_MANAGER__CA_CERT
             {{- end }}
-            {{- if .Values.secrets.api_client.identity }}
+            {{- if or $existingMTLSSecret .Values.secrets.api_client.identity }}
             - name: LOCKER__API_CLIENT__IDENTITY
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__API_CLIENT__IDENTITY
             {{- end }}
             {{- if .Values.secrets.tls.certificate }}
             - name: LOCKER__TLS__CERTIFICATE
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__TLS__CERTIFICATE
             {{- end }}
             {{- if .Values.secrets.tls.private_key }}
             - name: LOCKER__TLS__PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: locker-secrets-{{ .Release.Name }}
+                  name: {{ $secretName }}
                   key: LOCKER__TLS__PRIVATE_KEY
             {{- end }}
             {{- if .Values.server.extra.env }}
