@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   sync-hyperswitch:
+    environment: sync
     runs-on: ubuntu-latest
     steps:
       - name: Determine sync configuration

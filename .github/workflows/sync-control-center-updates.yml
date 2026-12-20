@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   sync-control-center:
+    environment: sync
     runs-on: ubuntu-latest
     steps:
       - name: Checkout target branch
