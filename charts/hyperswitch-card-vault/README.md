@@ -40,10 +40,6 @@ The Secret must exist in the release namespace and provide the database password
 
 If the chart configures External Secrets Operator, set the ExternalSecret's `targetName` to the same name. If migrating an existing Helm release, provision a different Secret first: removing the chart-generated Secret from the release can cause Helm to delete the old object on upgrade.
 
-#### Health probes
-
-Readiness uses `/health/runtime-config` with `x-tenant-id: public` to wait for the tenant to initialize without running database writes. If the deployment uses a different tenant, override `readinessProbe.httpGet.httpHeaders`. For an older Card Vault image that lacks this endpoint, set `readinessProbe.httpGet.path` to `/health`. Liveness continues to use `/health`.
-
 #### AWS KMS Backend
 When using AWS KMS (`backend: aws`), configure:
 ```yaml
@@ -194,7 +190,7 @@ external:
 | postgresql.primary.name | string | `""` |  |
 | postgresql.primary.resources.requests.cpu | string | `"100m"` |  |
 | postgresql.primary.tolerations | list | `[]` |  |
-| readinessProbe | object | `{"failureThreshold":10,"httpGet":{"httpHeaders":[{"name":"x-tenant-id","value":"public"}],"path":"/health/runtime-config","port":8080,"scheme":"HTTP"},"initialDelaySeconds":5,"periodSeconds":50,"successThreshold":1,"timeoutSeconds":30}` | Checks that the public tenant is initialized without running database diagnostics. |
+| readinessProbe | object | `{"failureThreshold":10,"httpGet":{"path":"/health","port":8080,"scheme":"HTTP"},"initialDelaySeconds":5,"periodSeconds":50,"successThreshold":1,"timeoutSeconds":30}` | The readiness probe configuration for the tartarus container |
 | replicaCount | int | `1` | Number of replicas, ignored when autoscaling.enabled is true |
 | resources | object | `{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"200Mi"}}` | Resource requests/limits for the tartarus container |
 | secrets.api_client.identity | string | `""` |  |
