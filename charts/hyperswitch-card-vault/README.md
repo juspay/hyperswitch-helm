@@ -1,6 +1,6 @@
 # hyperswitch-card-vault
 
-![Version: 0.1.11](https://img.shields.io/badge/Version-0.1.11-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.9.0](https://img.shields.io/badge/AppVersion-0.9.0-informational?style=flat-square)
+![Version: 0.1.12](https://img.shields.io/badge/Version-0.1.12-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.9.0](https://img.shields.io/badge/AppVersion-0.9.0-informational?style=flat-square)
 
 "application"
 A Helm chart for creating Hyperswitch Card Vault
@@ -26,6 +26,19 @@ backend: local  # or 'aws' or 'vault'
 ```
 
 ### Backend-Specific Configuration
+
+#### Existing locker Secret
+
+To use a Secret provisioned outside Helm, including by External Secrets Operator, set:
+
+```yaml
+secrets:
+  existingSecret: card-vault-credentials
+```
+
+The Secret must exist in the release namespace and provide the database password, locker private key, and public tenant keys. Include any additional keys required by the selected backend or custodian unlock. In `enabled_with_mtls` mode, the Secret must also provide `LOCKER__EXTERNAL_KEY_MANAGER__CA_CERT` and `LOCKER__API_CLIENT__IDENTITY`.
+
+If the chart configures External Secrets Operator, set the ExternalSecret's `targetName` to the same name. If migrating an existing Helm release, provision a different Secret first: removing the chart-generated Secret from the release can cause Helm to delete the old object on upgrade.
 
 #### AWS KMS Backend
 When using AWS KMS (`backend: aws`), configure:
@@ -140,7 +153,7 @@ external:
 | external.postgresql.config.username | string | `nil` |  |
 | external.postgresql.enabled | bool | `false` |  |
 | externalSecretsOperator.enabled | bool | `false` | Enable External Secrets Operator resources |
-| externalSecretsOperator.externalSecrets.secrets | list | `[{"creationPolicy":"Owner","dataFrom":[{"extract":{"key":"HyperswitchLockerSecret"}}],"name":"locker-secrets","refreshInterval":"1h","targetName":"locker-secrets"}]` | List of external secrets to create. targetName should match locker-secrets-<release-name> so it replaces templates/secrets.yaml's output. |
+| externalSecretsOperator.externalSecrets.secrets | list | `[{"creationPolicy":"Owner","dataFrom":[{"extract":{"key":"HyperswitchLockerSecret"}}],"name":"locker-secrets","refreshInterval":"1h","targetName":"locker-secrets"}]` | List of external secrets to create. To let ESO own the locker Secret, set secrets.existingSecret to the same name as the ExternalSecret targetName. |
 | externalSecretsOperator.secretStore.name | string | `"hyperswitch-vault-secret-store"` | Name of the SecretStore |
 | externalSecretsOperator.secretStore.provider | object | `{"aws":{"auth":{"jwt":{"serviceAccountRef":{"name":"hyperswitch-vault-eso-sa"}}},"region":"us-west-2","service":"SecretsManager"}}` | Provider configuration (matches External Secrets Operator format) You can use any supported provider here see: https://external-secrets.io/latest/ |
 | externalSecretsOperator.serviceAccount.annotations | object | `{}` | Annotations for the service account (e.g., IRSA role) |
@@ -184,6 +197,7 @@ external:
 | secrets.aws.key_id | string | `""` |  |
 | secrets.aws.region | string | `"us-east-1"` |  |
 | secrets.database.password | string | `"dummyPassword"` |  |
+| secrets.existingSecret | string | `""` | Name of an existing Secret in the release namespace. When set, the chart does not create the locker Secret. |
 | secrets.external_key_manager.caCert | string | `""` |  |
 | secrets.gcp.key_id | string | `""` |  |
 | secrets.gcp.key_ring_id | string | `""` |  |

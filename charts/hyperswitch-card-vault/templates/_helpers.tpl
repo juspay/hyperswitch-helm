@@ -5,6 +5,10 @@ Expand the name of the chart.
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
+{{- define "hyperswitch-card-vault.secretName" -}}
+{{- default (printf "locker-secrets-%s" .Release.Name) .Values.secrets.existingSecret -}}
+{{- end }}
+
 {{/*
 Create a default fully qualified app name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
@@ -178,10 +182,10 @@ Validate backend configuration
 {{- fail (printf "Invalid backend: %s. Must be one of: %s" .Values.backend (join ", " $validBackends)) -}}
 {{- end -}}
 {{- if eq .Values.backend "aws_kms" -}}
-  {{- if not .Values.secrets.aws.key_id -}}
+  {{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.aws.key_id) -}}
     {{- fail "AWS KMS key_id is required when backend is 'aws_kms'" -}}
   {{- end -}}
-  {{- if not .Values.secrets.aws.region -}}
+  {{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.aws.region) -}}
     {{- fail "AWS KMS region is required when backend is 'aws_kms'" -}}
   {{- end -}}
 {{- else if eq .Values.backend "gcp_kms" -}}
@@ -195,7 +199,7 @@ Validate backend configuration
     {{- fail "GCP KMS key_id is required when backend is 'gcp_kms'" -}}
   {{- end -}}
 {{- else if eq .Values.backend "hashi_corp_vault" -}}
-  {{- if not .Values.secrets.vault.token -}}
+  {{- if and (not .Values.secrets.existingSecret) (not .Values.secrets.vault.token) -}}
     {{- fail "HashiCorp Vault token is required when backend is 'hashi_corp_vault'" -}}
   {{- end -}}
   {{- if not .Values.server.vault.url -}}
@@ -211,10 +215,12 @@ Get secrets management configuration
 {{- include "validate.backend" . -}}
 {{- if eq .Values.backend "aws_kms" -}}
 secrets_manager = "aws_kms"
+{{- if not .Values.secrets.existingSecret }}
 
 [secrets_management.aws_kms]
 key_id = "{{ .Values.secrets.aws.key_id }}"
 region = "{{ .Values.secrets.aws.region }}"
+{{- end }}
 {{- else if eq .Values.backend "gcp_kms" -}}
 secrets_manager = "gcp_kms"
 
@@ -228,7 +234,9 @@ secrets_manager = "hashi_corp_vault"
 
 [secrets_management.hashi_corp_vault]
 url = "{{ .Values.server.vault.url }}"
+{{- if not .Values.secrets.existingSecret }}
 token = "{{ .Values.secrets.vault.token }}"
+{{- end }}
 {{- end -}}
 {{- end -}}
 
