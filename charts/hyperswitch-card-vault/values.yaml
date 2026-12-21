@@ -123,13 +123,16 @@ livenessProbe:
   # generous to avoid false-positive restarts under load.
   timeoutSeconds: 30
 
-# -- The readiness probe configuration for the tartarus container
+# -- Checks that the public tenant is initialized without running database diagnostics.
 readinessProbe:
   failureThreshold: 10
   httpGet:
-    path: /health
+    path: /health/runtime-config
     port: 8080
     scheme: HTTP
+    httpHeaders:
+      - name: x-tenant-id
+        value: public
   initialDelaySeconds: 5
   periodSeconds: 50
   successThreshold: 1
