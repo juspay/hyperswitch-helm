@@ -236,6 +236,9 @@ secrets:
   api_client:
     identity: ""
 
+  # -- Name of an existing Secret in the release namespace. When set, the chart does not create the locker Secret.
+  existingSecret: ""
+
 # Tenant configuration
 tenant_secrets:
   public:
@@ -356,8 +359,8 @@ externalSecretsOperator:
               name: hyperswitch-vault-eso-sa
   # ExternalSecret configuration
   externalSecrets:
-    # -- List of external secrets to create. targetName should match
-    # locker-secrets-<release-name> so it replaces templates/secrets.yaml's output.
+    # -- List of external secrets to create. To let ESO own the locker Secret,
+    # set secrets.existingSecret to the same name as the ExternalSecret targetName.
     secrets:
       - name: "locker-secrets"
         targetName: "locker-secrets"
