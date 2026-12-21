@@ -1,6 +1,6 @@
 # hyperswitch-encryption-service
 
-![Version: 0.1.14](https://img.shields.io/badge/Version-0.1.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.14](https://img.shields.io/badge/AppVersion-v0.1.14-informational?style=flat-square)
+![Version: 0.1.15](https://img.shields.io/badge/Version-0.1.15-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v0.1.14](https://img.shields.io/badge/AppVersion-v0.1.14-informational?style=flat-square)
 
 "application"
 A Helm chart for deploying Hyperswitch encryption-service
@@ -227,7 +227,8 @@ secrets:
 | initDB.checkPGisUp.imageRegistry | string | `"docker.io"` |  |
 | initDB.checkPGisUp.maxAttempt | int | `30` |  |
 | initDB.enable | bool | `true` |  |
-| initDB.migration.image | string | `"christophwurst/diesel-cli:latest"` |  |
+| initDB.migration.dieselInstaller | string | `"https://github.com/diesel-rs/diesel/releases/latest/download/diesel_cli-installer.sh"` | Installer used to place diesel_cli in the migration Job. Pin a release tag instead of `latest` if you need the CLI version to be reproducible. |
+| initDB.migration.image | string | `"debian:trixie-slim"` | Base image for the migration Job. It needs `bash`, `apt-get` and network access: the Job installs diesel_cli into it, the same way the hyperswitch-app chart does. The previous default (christophwurst/diesel-cli) is amd64-only and pins diesel 1.4.1. |
 | initDB.migration.imageRegistry | string | `"docker.io"` |  |
 | istio.destinationRule.enabled | bool | `false` |  |
 | istio.destinationRule.trafficPolicy | object | `{}` |  |
