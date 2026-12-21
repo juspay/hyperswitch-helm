@@ -1514,6 +1514,21 @@ entries:
   hyperswitch-card-vault:
   - apiVersion: v2
     appVersion: 0.9.0
+    created: "2026-12-21T09:47:28.983349985Z"
+    dependencies:
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: https://charts.bitnami.com/bitnami
+      version: 15.5.38
+    description: A Helm chart for creating Hyperswitch Card Vault
+    digest: 44390e1bca167c1d02cd14e1639bb6448b293977cf42a0279fa129ce0e8bc5ac
+    name: hyperswitch-card-vault
+    type: application
+    urls:
+    - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-card-vault-0.1.12/hyperswitch-card-vault-0.1.12.tgz
+    version: 0.1.12
+  - apiVersion: v2
+    appVersion: 0.9.0
     created: "2026-12-03T10:23:00.537380708Z"
     dependencies:
     - condition: postgresql.enabled
@@ -3620,4 +3635,4 @@ entries:
     urls:
     - https://github.com/juspay/hyperswitch-helm/releases/download/hyperswitch-web-0.2.8/hyperswitch-web-0.2.8.tgz
     version: 0.2.8
-generated: "2026-12-15T13:33:08.672542689Z"
+generated: "2026-12-21T09:47:28.983605371Z"
