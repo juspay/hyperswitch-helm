@@ -2,8 +2,8 @@ apiVersion: v2
 name: hyperswitch-ucs
 description: A Helm chart for Hyperswitch UCS Service
 type: application
-version: 0.1.17
-appVersion: "v0.8.0"
+version: 0.1.18
+appVersion: "v0.9.0"
 keywords:
   - ucs
   - service
