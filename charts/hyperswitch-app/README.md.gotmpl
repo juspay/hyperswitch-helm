@@ -68,6 +68,24 @@ Gateway API rollout extension are disabled by default.
 
 ## Installation
 
+### Upgrading to App Server v1.132.1
+
+- Upgrade the router, consumer, producer, and drainer together. Keep `initDB.enable=true` or
+  apply the [main database migrations](https://github.com/juspay/hyperswitch/releases/tag/v1.132.1)
+  before rolling out the new images. The existing `payment_callback` policy is preserved.
+- For v2 vault fingerprinting, replace `server.configs.locker.plain_fingerprint_response` with
+  `server.configs.locker.jws_fingerprint_response`. The default is `true` and the server
+  verifies signatures on JWS responses.
+- The bundled router files supply Citigate and Ilixium URLs for each environment. Remove any
+  old sandbox overrides under `server.configs.connectors` before deploying to production.
+- Refresh the workspace from the [v1.132.1 seed](https://github.com/juspay/hyperswitch/blob/v1.132.1/config/superposition_seed.toml).
+  This seed fixes the duplicate dimension position in v1.131.0. A reachable workspace is
+  still required for experiments. Suite v1.26 lists Superposition 0.120.1. The optional
+  Superposition subchart and its schema job remain on 0.122.0.
+- For Suite v1.26, deploy Prism v0.9.0 using the standalone `hyperswitch-ucs` chart 0.1.18
+  and configure the [UCS endpoint](#ucs-connector-event-ingestion). The optional bundled
+  UCS chart is still 0.1.14 (Prism v0.8.0).
+
 ### Upgrading to App Server v1.131.0
 
 - Replace custom `server.configs.superposition.polling_interval` and `request_timeout` overrides
@@ -259,7 +277,7 @@ For bundled UCS with the default service name, explicitly set that URL to
 `http://hyperswitch-ucs:8000`. The chart preserves the previous `localhost` default;
 it does not assume the operator has chosen a bundled deployment.
 
-The pinned HS version (`v1.131.0`) initializes its UCS channel lazily and retries
+The pinned HS version (`v1.132.1`) initializes its UCS channel lazily and retries
 connections on subsequent RPCs. HS startup therefore does not wait for UCS, with
 either installation method. UCS-routed requests still require UCS to be reachable.
 

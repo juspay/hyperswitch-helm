@@ -17,6 +17,14 @@
 
 This chart deploys the Hyperswitch Control Center dashboard as a standalone service.
 
+### Upgrading to Control Center v1.41.0
+
+The default SDK version is 0.137.0. If you override `dependencies.sdk.fullUrlOverride`,
+update the URL to point to the matching HyperLoader.js. Review custom feature and endpoint
+overrides against the [v1.41.0 configuration](https://github.com/juspay/hyperswitch-control-center/blob/v1.41.0/config/config.toml).
+This release removes several dashboard flags and the `agreement_url`, `agreement_version`,
+and `recon_iframe_url` endpoints.
+
 ### Prerequisites
 
 - Kubernetes 1.16+

@@ -3,7 +3,7 @@ services:
     enabled: true
     # -- Router version
     # @section -- Services
-    version: "v1.131.0"
+    version: "v1.132.1"
     # -- Router image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -17,7 +17,7 @@ services:
     enabled: true
     # -- Consumer version
     # @section -- Services
-    version: "v1.131.0"
+    version: "v1.132.1"
     # -- Consumer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -28,7 +28,7 @@ services:
     enabled: true
     # -- Producer version
     # @section -- Services
-    version: "v1.131.0"
+    version: "v1.132.1"
     # -- Producer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -39,7 +39,7 @@ services:
     enabled: true
     # -- Drainer version
     # @section -- Services
-    version: "v1.131.0"
+    version: "v1.132.1"
     # -- Drainer image registry
     # @section -- Services
     imageRegistry: docker.juspay.io
@@ -52,7 +52,7 @@ services:
     host: http://localhost:9050
     # -- SDK version
     # @section -- Services
-    version: 0.136.0
+    version: 0.137.0
     # -- SDK subversion
     # @section -- Services
     subversion: v1
@@ -336,13 +336,6 @@ server:
       unified_authentication_service:
         # -- base url to call unified authentication service
         base_url: "http://localhost:8080"
-      # -- citigate and ilixium have no base_url in configs/router-*.toml on
-      # this tag either - the router hard-fails validation on any connector
-      # with an empty base_url.
-      citigate:
-        base_url: "https://gw-test.cgate.tech"
-      ilixium:
-        base_url: "https://prprocessing.ilixium.com/platform/ili"
     network_tokenization_service:
       # base url to generate token
       generate_token_url: "https://example.com/generate"
@@ -581,8 +574,8 @@ server:
       locker_signing_key_id: '1'
       # -- Emulate a locker locally using Postgres
       mock_locker: false
-      # -- Ask the vault for plain (unencrypted) fingerprint responses; honoured only if the vault has opted in (v2)
-      plain_fingerprint_response: true
+      # -- Request signed JWS fingerprint responses from the vault and verify their signatures (v2)
+      jws_fingerprint_response: true
       # -- Time to live for storage entries in locker
       ttl_for_storage_in_secs: 220752000
       # -- Encryption key for redis temp locker
@@ -1930,9 +1923,8 @@ hyperswitch-ucs:
 #
 # The router needs a Superposition config source at boot. It first tries `superposition.endpoint`
 # and only falls back to this file when that configuration call fails.
-# App Server v1.131.0 still needs a reachable,
-# provisioned Superposition workspace at startup to fetch experiments; this file cannot
-# replace that API. See the upgrade notes in README.md.
+# App Server needs a reachable Superposition workspace to fetch experiments at startup.
+# See the upgrade notes in README.md.
 #
 # Two ways to supply the file, chosen with `source`:
 #
