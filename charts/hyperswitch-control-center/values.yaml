@@ -14,9 +14,9 @@ dependencies:
   # Hyperswitch SDK configuration for Hyperloader.js
   sdk:
     host: http://localhost:9050
-    version: 0.136.0
+    version: 0.137.0
     subversion: v1
-    # Full URL override for the HyperLoader.js | Eg: https://sdk.hyperswitch.io/web/0.136.0/v1/HyperLoader.js
+    # Full URL override for the HyperLoader.js | Eg: https://sdk.hyperswitch.io/web/0.137.0/v1/HyperLoader.js
     fullUrlOverride: ""
   # For Audit Trail feature
   clickhouse:
@@ -57,7 +57,7 @@ image:
   # This sets the pull policy for images.
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: v1.40.0
+  tag: v1.41.0
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
 # This is to override the chart name.
@@ -179,9 +179,6 @@ config:
       # in-app "clone connector" action is available; chart previously omitted it.
       connector_clone: true
       surcharge: "true"
-      quick_start: "true"
-      recon: "true"
-      payout: "true"
       frm: "true"
       # Analytics features
       mixpanel: "false"
@@ -190,21 +187,14 @@ config:
       feedback: "false"
       generate_report: "true"
       system_metrics: "false"
-      test_live_toggle: "false"
       test_processors: "true"
       user_journey_analytics: "false"
       # Security features
-      totp: "false"
       authentication_analytics: "false"
       # Additional features
       compliance_certificate: "true"
-      configure_pmts: "true"
-      custom_webhook_headers: "false"
       global_search: "true"
       new_analytics: "true"
-      new_analytics_filters: "true"
-      new_analytics_refunds: "true"
-      new_analytics_smart_retries: "true"
       performance_monitor: "true"
       tenant_user: "true"
       transaction_view: true
@@ -215,7 +205,6 @@ config:
       # integ/fnb) all key this singular "tax_processor" - the plural spelling the
       # chart previously shipped isn't read by the app and silently did nothing.
       tax_processor: "true"
-      threeds_authenticator: "true"
       # Development features (typically disabled in production)
       dev_advanced_payments_view: false
       dev_alerts: false
@@ -223,7 +212,6 @@ config:
       dev_blocklist: false
       dev_payout_blocklist: false
       dev_analytics_explorer: false
-      dev_click_to_pay: "true"
       dev_debit_routing: false
       dev_embed_decision_engine: false
       dev_hypersense_v2_product: false
@@ -235,20 +223,16 @@ config:
       dev_recon_engine_api_keys: false
       dev_superposition: false
       dev_vault_v2_product: false
-      dev_webhooks: false
       # Other features
       dispute_analytics: "false"
       dispute_evidence_upload: "false"
       down_time: false
       force_cookies: false
-      global_search_filters: false
-      granularity: false
       live_users_counter: "false"
       # Renamed from "maintainence_alert" (typo): real deployment-configs
       # (sandbox/integ/fnb) all key this correctly-spelled "maintenance_alert" -
       # the misspelled key the chart previously shipped isn't read by the app.
       maintenance_alert: ""
-      recon_v2: false
     endpoints:
       # Full base URL for endpoints on the OLAP routing allowlist; empty falls back to api_url.
       olap_url: ""
@@ -262,11 +246,8 @@ config:
       dss_certificate_eu_url: ""
       favicon_url: ""
       logo_url: ""
-      agreement_url: "https://app.hyperswitch.io/agreement/tc-hyperswitch-aug-23.pdf"
-      agreement_version: "1.0.0"
       mixpanel_token: "dd4da7f62941557e716fbc0a19f9cc7e"
       hypersense_url: ""
-      recon_iframe_url: ""
       # Absent from the chart before; every real deployment-configs env
       # (sandbox/integ/fnb) sets this for the incident-simulation CSV download.
       dynamo_simulation_template_url: ""
