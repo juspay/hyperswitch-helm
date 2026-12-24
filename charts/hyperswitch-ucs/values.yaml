@@ -38,8 +38,7 @@ image:
   pullPolicy: IfNotPresent
   # -- Image tag to use
   # @section -- Connector Service
-  tag: "v0.9.0"
-
+  tag: "2026.12.24.1"
 # -- Image pull secrets for private registries
 # @section -- Connector Service
 imagePullSecrets: []
