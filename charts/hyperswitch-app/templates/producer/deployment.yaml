@@ -67,7 +67,8 @@ spec:
         {{- include "postgresql.initContainer.check.ready" . | nindent 8 }}
         {{- end }}
         {{- if .Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
-        {{- include "redis.initContainer.check.ready" . | nindent 8 }}
+        {{- $redis := mergeOverwrite (deepCopy .Values.server.configs.redis) (.Values.producer.configs.redis | default dict) }}
+        {{- include "redis.initContainer.check.ready" (dict "root" . "redis" $redis) | nindent 8 }}
         {{- end }}
       {{- end }}
       containers:

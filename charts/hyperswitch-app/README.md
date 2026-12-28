@@ -2,11 +2,42 @@
 
 Hyperswitch is a community-led, open payments switch designed to empower digital businesses by providing fast, reliable, and affordable access to the best payments infrastructure.
 
-![Version: 1.3.14](https://img.shields.io/badge/Version-1.3.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.132.1](https://img.shields.io/badge/AppVersion-v1.132.1-informational?style=flat-square)
+![Version: 1.3.15](https://img.shields.io/badge/Version-1.3.15-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.132.1](https://img.shields.io/badge/AppVersion-v1.132.1-informational?style=flat-square)
 
 # Deploy on Kubernetes using Helm
 
 This section outlines cloud-provider agnostic deployment steps for easy installation of the Hyperswitch stack on your K8s cluster
+
+## Redis startup check
+
+The `check-redis` init container requires a successful `PING` with an exact
+`PONG` reply. For external Redis, set `externalRedis.host` and
+`externalRedis.port`. The check uses the system CA certificates when TLS is
+enabled and reads the password from the same Kubernetes Secret as the workload.
+The router and schedulers use `server.configs.redis`. Configure the drainer
+separately under `drainer.configs.redis`.
+
+```yaml
+server:
+  configs:
+    redis:
+      tls_enabled: true
+      primary_password:
+        _secretRef:
+          name: redis-credentials
+          key: password
+drainer:
+  configs:
+    redis:
+      tls_enabled: true
+      primary_password:
+        _secretRef:
+          name: redis-credentials
+          key: password
+```
+
+For TLS without authentication, omit `primary_password`. Set `username`
+alongside the password only when the server requires a named ACL user.
 
 ## Gateway API HTTPRoute
 

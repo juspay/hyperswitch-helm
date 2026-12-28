@@ -60,29 +60,66 @@
 {{- end -}}
 
 
-{{/*Ensure Redis is up and running */}}
+{{/* Check the same Redis connection settings used by the workload. */}}
 {{- define "redis.initContainer.check.ready" -}}
+{{- $root := .root -}}
+{{- $redis := default dict .redis -}}
+{{- $check := $root.Values.redisMiscConfig.checkRedisIsUp.initContainer -}}
+{{- $password := $redis.primary_password | default dict -}}
 - name: check-redis
-  {{- $registry := .Values.global.imageRegistry | default .Values.redisMiscConfig.checkRedisIsUp.initContainer.imageRegistry }}
-  image: "{{ $registry }}/{{ .Values.redisMiscConfig.checkRedisIsUp.initContainer.image }}"
+  image: "{{ $root.Values.global.imageRegistry | default $check.imageRegistry }}/{{ $check.image }}"
   imagePullPolicy: IfNotPresent
   command: [ "/bin/sh", "-c" ]
+  env:
+    - name: REDIS_HOST
+      value: {{ include "redis.host" $root | quote }}
+    - name: REDIS_PORT
+      value: {{ include "redis.port" $root | quote }}
+    {{- with $redis.username }}
+    - name: REDIS_USER
+      value: {{ . | quote }}
+    {{- end }}
+    {{- if and (kindIs "map" $password) $password._secretRef }}
+    - name: REDISCLI_AUTH
+      valueFrom:
+        secretKeyRef:
+          name: {{ tpl $password._secretRef.name $root | quote }}
+          key: {{ tpl $password._secretRef.key $root | quote }}
+    {{- else if and (not .drainer) (kindIs "map" $password) $password._secret (not $root.Values.disableInternalSecrets) }}
+    - name: REDISCLI_AUTH
+      valueFrom:
+        secretKeyRef:
+          name: {{ $root.Release.Name }}-hyperswitch-secrets
+          key: ROUTER__REDIS__PRIMARY_PASSWORD
+    {{- else if and $root.Values.redis.enabled $root.Values.redis.auth.enabled }}
+    - name: REDISCLI_AUTH
+      valueFrom:
+        secretKeyRef:
+          name: {{ include "redis.secretName" $root.Subcharts.redis | quote }}
+          key: {{ include "redis.secretPasswordKey" $root.Subcharts.redis | quote }}
+    {{- end }}
   #language=sh
   args:
-  - >
-    MAX_ATTEMPTS={{ .Values.redisMiscConfig.checkRedisIsUp.initContainer.maxAttempt }};
-    SLEEP_SECONDS=5;
-    attempt=0;
-    while ! redis-cli -h {{ include "redis.host" . }} -p 6379 ping; do
-      if [ $attempt -ge $MAX_ATTEMPTS ]; then
-        echo "Redis did not become ready in time";
-        exit 1;
-      fi;
-      attempt=$((attempt+1));
-      echo "Waiting for Redis to be ready... Attempt: $attempt";
-      sleep $SLEEP_SECONDS;
-    done;
-    echo "Redis is ready.";
+  - |-
+    set -- --raw -h "$REDIS_HOST" -p "$REDIS_PORT"
+    {{- if eq (toString $redis.tls_enabled) "true" }}
+    set -- "$@" --tls --sni "$REDIS_HOST"
+    {{- end }}
+    {{- if $redis.username }}
+    set -- "$@" --user "$REDIS_USER"
+    {{- end }}
+    attempt=0
+    # redis-cli can exit successfully on NOAUTH or print an AUTH error before PONG.
+    until reply=$(redis-cli "$@" PING 2>&1) && [ "$reply" = "PONG" ]; do
+      if [ "$attempt" -ge {{ $check.maxAttempt | int }} ]; then
+        echo "Redis did not become ready in time"
+        exit 1
+      fi
+      attempt=$((attempt+1))
+      echo "Waiting for Redis to be ready... Attempt: $attempt"
+      sleep 5
+    done
+    echo "Redis is ready."
 {{- end -}}
 
 {{/* Ensure ClickHouse is up and running */}}

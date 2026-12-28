@@ -325,7 +325,7 @@ spec:
         {{- include "postgresql.initContainer.check.callbackPolicy" $root | nindent 8 }}
         {{- end }}
         {{- if $root.Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
-        {{- include "redis.initContainer.check.ready" $root | nindent 8 }}
+        {{- include "redis.initContainer.check.ready" (dict "root" $root "redis" $configs.redis) | nindent 8 }}
         {{- end }}
       {{- end }}
       containers:

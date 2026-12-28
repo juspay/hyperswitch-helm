@@ -57,7 +57,7 @@ spec:
         {{- include "postgresql.initContainer.check.ready" . | nindent 8 }}
         {{- end }}
         {{- if .Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
-        {{- include "redis.initContainer.check.ready" . | nindent 8 }}
+        {{- include "redis.initContainer.check.ready" (dict "root" . "redis" .Values.drainer.configs.redis "drainer" true) | nindent 8 }}
         {{- end }}
       {{- end }}
       containers:
