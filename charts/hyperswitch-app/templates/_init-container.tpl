@@ -60,16 +60,119 @@
 {{- end -}}
 
 
+{{/* The drainer inherits the router's secret manager via a ConfigMap by default. */}}
+{{- define "redis.initContainer.useKms" -}}
+{{- $manager := (.configs.secrets_management | default dict).secrets_manager -}}
+{{- if and .drainer (kindIs "map" $manager) $manager._configRef (eq $manager._configRef.key "ROUTER__SECRETS_MANAGEMENT__SECRETS_MANAGER") -}}
+  {{- $manager = (.root.Values.server.configs.secrets_management | default dict).secrets_manager -}}
+{{- end -}}
+{{- if and .root.Values.redisMiscConfig.checkRedisIsUp.initContainer.enable (.configs.redis | default dict).primary_password (eq (toString $manager) "aws_kms") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "redis.initContainer.volume" -}}
+{{- if include "redis.initContainer.useKms" . }}
+- name: redis-check-auth
+  emptyDir:
+    medium: Memory
+    sizeLimit: 1Mi
+{{- end }}
+{{- end -}}
+
+{{/* Only the two init containers share this tmpfs. Use the same uid for the mode 0600 file. */}}
+{{- define "redis.initContainer.authMount" -}}
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+volumeMounts:
+  - name: redis-check-auth
+    mountPath: /run/redis-check
+{{- end -}}
+
+{{- define "redis.initContainer.passwordRef" -}}
+{{- $root := .root -}}
+{{- $password := (.configs.redis | default dict).primary_password | default dict -}}
+{{- if and (kindIs "map" $password) $password._secretRef -}}
+name: {{ tpl $password._secretRef.name $root | quote }}
+key: {{ tpl $password._secretRef.key $root | quote }}
+{{- else if and (not .drainer) (kindIs "map" $password) $password._secret (not $root.Values.disableInternalSecrets) -}}
+name: {{ $root.Release.Name }}-hyperswitch-secrets
+key: ROUTER__REDIS__PRIMARY_PASSWORD
+{{- else if $password -}}
+{{- fail "The Redis startup check requires primary_password from a Kubernetes Secret. Use _secretRef." -}}
+{{- else if and $root.Values.redis.enabled $root.Values.redis.auth.enabled -}}
+name: {{ include "redis.secretName" $root.Subcharts.redis | quote }}
+key: {{ include "redis.secretPasswordKey" $root.Subcharts.redis | quote }}
+{{- end -}}
+{{- end -}}
+
 {{/* Check the same Redis connection settings used by the workload. */}}
 {{- define "redis.initContainer.check.ready" -}}
 {{- $root := .root -}}
-{{- $redis := default dict .redis -}}
+{{- $redis := .configs.redis | default dict -}}
 {{- $check := $root.Values.redisMiscConfig.checkRedisIsUp.initContainer -}}
-{{- $password := $redis.primary_password | default dict -}}
+{{- $ref := include "redis.initContainer.passwordRef" . -}}
+{{- $kms := include "redis.initContainer.useKms" . -}}
+{{- if and $redis.username (not $ref) -}}
+  {{- fail "Redis username requires a password Secret" -}}
+{{- end -}}
+{{- if $kms -}}
+{{- if ne (toString $redis.tls_enabled) "true" -}}
+  {{- fail "Enable Redis TLS before using an AWS KMS-encrypted Redis password" -}}
+{{- end -}}
+{{- $settings := .configs.secrets_management.aws_kms | default dict -}}
+{{- $cli := $root.Values.redisPasswordDecryption -}}
+- name: decrypt-redis-password
+  image: "{{ $root.Values.global.imageRegistry | default $cli.imageRegistry }}/{{ $cli.image }}"
+  imagePullPolicy: IfNotPresent
+  {{- include "redis.initContainer.authMount" . | nindent 2 }}
+  env:
+    - name: REDIS_CIPHERTEXT
+      valueFrom:
+        secretKeyRef:
+          {{- $ref | nindent 10 }}
+    - name: AWS_EC2_METADATA_DISABLED
+      value: "true"
+    {{- range $field := list "region" "key_id" }}
+    {{- $value := required (printf "Missing secrets_management.aws_kms.%s for Redis" $field) (get $settings $field) }}
+    - name: KMS_{{ $field | upper }}
+      {{- if kindIs "map" $value }}
+      valueFrom:
+        configMapKeyRef:
+          name: {{ tpl $value._configRef.name $root | quote }}
+          key: {{ tpl $value._configRef.key $root | quote }}
+      {{- else }}
+      value: {{ $value | quote }}
+      {{- end }}
+    {{- end }}
+  command: ["/bin/sh", "-ec"]
+  args:
+    - |-
+      umask 077
+      # The AWS CLI caches temporary web identity credentials under HOME.
+      export HOME=/run/redis-check
+      trap 'rm -rf /run/redis-check/.aws' EXIT
+      printf '%s' "$REDIS_CIPHERTEXT" | aws kms decrypt \
+        --region "$KMS_REGION" --key-id "$KMS_KEY_ID" \
+        --ciphertext-blob file:///dev/stdin --cli-binary-format base64 \
+        --query Plaintext --output text --no-cli-pager \
+        > /run/redis-check/password.b64 2>/dev/null || {
+          echo "KMS could not decrypt the Redis password" >&2
+          exit 1
+        }
+{{ end -}}
 - name: check-redis
   image: "{{ $root.Values.global.imageRegistry | default $check.imageRegistry }}/{{ $check.image }}"
   imagePullPolicy: IfNotPresent
   command: [ "/bin/sh", "-c" ]
+  {{- if $kms }}
+  {{- include "redis.initContainer.authMount" . | nindent 2 }}
+  {{- end }}
   env:
     - name: REDIS_HOST
       value: {{ include "redis.host" $root | quote }}
@@ -79,28 +182,22 @@
     - name: REDIS_USER
       value: {{ . | quote }}
     {{- end }}
-    {{- if and (kindIs "map" $password) $password._secretRef }}
+    {{- if and $ref (not $kms) }}
     - name: REDISCLI_AUTH
       valueFrom:
         secretKeyRef:
-          name: {{ tpl $password._secretRef.name $root | quote }}
-          key: {{ tpl $password._secretRef.key $root | quote }}
-    {{- else if and (not .drainer) (kindIs "map" $password) $password._secret (not $root.Values.disableInternalSecrets) }}
-    - name: REDISCLI_AUTH
-      valueFrom:
-        secretKeyRef:
-          name: {{ $root.Release.Name }}-hyperswitch-secrets
-          key: ROUTER__REDIS__PRIMARY_PASSWORD
-    {{- else if and $root.Values.redis.enabled $root.Values.redis.auth.enabled }}
-    - name: REDISCLI_AUTH
-      valueFrom:
-        secretKeyRef:
-          name: {{ include "redis.secretName" $root.Subcharts.redis | quote }}
-          key: {{ include "redis.secretPasswordKey" $root.Subcharts.redis | quote }}
+          {{- $ref | nindent 10 }}
     {{- end }}
   #language=sh
   args:
   - |-
+    {{- if $kms }}
+    REDISCLI_AUTH=$(base64 -d /run/redis-check/password.b64) || exit 1
+    export REDISCLI_AUTH
+    {{- end }}
+    {{- if $ref }}
+    [ -n "$REDISCLI_AUTH" ] || { echo "Redis password is empty" >&2; exit 1; }
+    {{- end }}
     set -- --raw -h "$REDIS_HOST" -p "$REDIS_PORT"
     {{- if eq (toString $redis.tls_enabled) "true" }}
     set -- "$@" --tls --sni "$REDIS_HOST"
@@ -119,6 +216,9 @@
       echo "Waiting for Redis to be ready... Attempt: $attempt"
       sleep 5
     done
+    {{- if $kms }}
+    rm -f /run/redis-check/password.b64 || exit 1
+    {{- end }}
     echo "Redis is ready."
 {{- end -}}
 

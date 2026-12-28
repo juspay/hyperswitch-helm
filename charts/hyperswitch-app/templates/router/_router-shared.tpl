@@ -158,6 +158,7 @@ the writer. With no replica in the release the primary is used.
 {{- $configs = mergeOverwrite (deepCopy $server.configs) (deepCopy $svc.configs) -}}
 {{- end -}}
 {{- end -}}
+{{- $redisCheck := dict "root" $root "configs" $configs -}}
 {{- if $ar.enabled }}
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -325,7 +326,7 @@ spec:
         {{- include "postgresql.initContainer.check.callbackPolicy" $root | nindent 8 }}
         {{- end }}
         {{- if $root.Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
-        {{- include "redis.initContainer.check.ready" (dict "root" $root "redis" $configs.redis) | nindent 8 }}
+        {{- include "redis.initContainer.check.ready" $redisCheck | nindent 8 }}
         {{- end }}
       {{- end }}
       containers:
@@ -440,6 +441,7 @@ spec:
       serviceAccountName: {{ include "hyperswitch.router.serviceAccountName" . }}
       terminationGracePeriodSeconds: {{ $svc.terminationGracePeriodSeconds | default (default $global.terminationGracePeriodSeconds $server.terminationGracePeriodSeconds) }}
       volumes:
+        {{- include "redis.initContainer.volume" $redisCheck | nindent 8 }}
         - configMap:
             defaultMode: 420
             name: router-cm-{{ $root.Release.Name }}

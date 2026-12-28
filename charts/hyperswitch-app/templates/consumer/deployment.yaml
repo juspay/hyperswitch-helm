@@ -1,4 +1,6 @@
 {{- if .Values.services.consumer.enabled }}
+{{- $configs := mergeOverwrite (deepCopy .Values.server.configs) (.Values.consumer.configs | default dict) }}
+{{- $redisCheck := dict "root" . "configs" $configs }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -67,8 +69,7 @@ spec:
         {{- include "postgresql.initContainer.check.ready" . | nindent 8 }}
         {{- end }}
         {{- if .Values.redisMiscConfig.checkRedisIsUp.initContainer.enable }}
-        {{- $redis := mergeOverwrite (deepCopy .Values.server.configs.redis) (.Values.consumer.configs.redis | default dict) }}
-        {{- include "redis.initContainer.check.ready" (dict "root" . "redis" $redis) | nindent 8 }}
+        {{- include "redis.initContainer.check.ready" $redisCheck | nindent 8 }}
         {{- end }}
       {{- end }}
       containers:
@@ -150,6 +151,7 @@ spec:
       serviceAccountName: {{ include "hyperswitch-router-sa.name" . }}
       terminationGracePeriodSeconds: {{ .Values.consumer.terminationGracePeriodSeconds }}
       volumes:
+        {{- include "redis.initContainer.volume" $redisCheck | nindent 8 }}
         - configMap:
             defaultMode: 420
             name: router-cm-{{ .Release.Name }}

@@ -2849,3 +2849,11 @@ paymentMethodModular:
     destinationRule:
       trafficPolicy: {}
   argoRollouts: {}
+
+# The decrypt-redis-password init container runs only when check-redis is
+# enabled and the workload uses aws_kms for its Redis password Secret.
+redisPasswordDecryption:
+  # -- AWS CLI registry. A global image registry takes precedence.
+  imageRegistry: public.ecr.aws
+  # -- AWS CLI image for KMS decryption. Requires Redis TLS and a pod role with kms:Decrypt on the application key.
+  image: aws-cli/aws-cli:2.35.15

@@ -2094,6 +2094,14 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><code>60</code></div></td>
     <td></td>
   </tr><tr>
+    <td><div><a href="./values.yaml#L2859">redisPasswordDecryption.image</a></div></td>
+    <td><div><code>"aws-cli/aws-cli:2.35.15"</code></div></td>
+    <td>AWS CLI image for KMS decryption. Requires Redis TLS and a pod role with kms:Decrypt on the application key.</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L2857">redisPasswordDecryption.imageRegistry</a></div></td>
+    <td><div><code>"public.ecr.aws"</code></div></td>
+    <td>AWS CLI registry. A global image registry takes precedence.</td>
+  </tr><tr>
     <td><div><a href="./values.yaml#L187">server.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
     <td>Annotations that are to be added the the deployments (extends global configuration)</td>
