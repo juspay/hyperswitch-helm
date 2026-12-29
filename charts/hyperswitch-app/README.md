@@ -2,7 +2,7 @@
 
 Hyperswitch is a community-led, open payments switch designed to empower digital businesses by providing fast, reliable, and affordable access to the best payments infrastructure.
 
-![Version: 1.3.14](https://img.shields.io/badge/Version-1.3.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.132.1](https://img.shields.io/badge/AppVersion-v1.132.1-informational?style=flat-square)
+![Version: 1.3.15](https://img.shields.io/badge/Version-1.3.15-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v1.132.1](https://img.shields.io/badge/AppVersion-v1.132.1-informational?style=flat-square)
 
 # Deploy on Kubernetes using Helm
 
@@ -2093,6 +2093,14 @@ Refer our [postman collection](https://www.postman.com/hyperswitch/workspace/hyp
     <td><div><a href="./values.yaml#L1291">redisMiscConfig.checkRedisIsUp.initContainer.maxAttempt</a></div></td>
     <td><div><code>60</code></div></td>
     <td></td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L2859">redisPasswordDecryption.image</a></div></td>
+    <td><div><code>"aws-cli/aws-cli:2.35.15"</code></div></td>
+    <td>AWS CLI image for KMS decryption. Requires Redis TLS and a pod role with kms:Decrypt on the application key.</td>
+  </tr><tr>
+    <td><div><a href="./values.yaml#L2857">redisPasswordDecryption.imageRegistry</a></div></td>
+    <td><div><code>"public.ecr.aws"</code></div></td>
+    <td>AWS CLI registry. A global image registry takes precedence.</td>
   </tr><tr>
     <td><div><a href="./values.yaml#L187">server.annotations</a></div></td>
     <td><div><code>{}</code></div></td>
