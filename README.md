@@ -56,3 +56,15 @@ helm repo add hyperswitch https://juspay.github.io/hyperswitch-helm
 You can then run `helm search repo hyperswitch-stack` to see the charts.
 
 <b> Chart documentation is available in [Hyperswitch Stack directory](https://github.com/juspay/hyperswitch-helm/blob/main/charts/hyperswitch-stack/README.md). </b>
+
+### Sandbox URLs and verification email
+
+The sandbox defaults use `http://localhost:8080` for the router and `http://localhost:9050` for the Web SDK. These URLs are used by the Control Center in your browser. For local testing, use the port-forward commands in the Helm install notes and open the Control Center at `http://localhost:9000`.
+
+For an ingress-based deployment, copy the [stack values file](charts/hyperswitch-stack/values.yaml) and update the `services.router.host` and `services.sdk.host` anchors to the router and Web SDK URLs reachable from your browser. Services such as PostgreSQL and SMTP that are called from inside the cluster can use Kubernetes Service DNS names.
+
+The default sandbox sends verification messages to MailHog. If you are using the bundled SMTP settings, forward the service port and open the MailHog inbox at `http://localhost:8025`. Replace `hyperswitch` with your release namespace if it differs.
+
+```sh
+kubectl -n hyperswitch port-forward service/mailhog 8025:8025
+```
